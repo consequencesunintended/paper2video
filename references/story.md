@@ -111,6 +111,16 @@ After (the same facts, as they would be said):
 > So, is there anything that does all three? Yes, video codecs. These are the systems that compress video files.
 > They work in real time, they adapt to what is on screen, and they keep everything.
 
+Before (a colon, a relative aside and a clipped ending):
+
+> So the crutch for weaker models becomes a cage for frontier ones: the Bitter Lesson, where built-in knowledge helps
+> at first, then is outgrown.
+
+After:
+
+> So, what starts as a crutch for weaker models becomes a cage for frontier ones. That's the Bitter Lesson. Built-in
+> knowledge helps at first, but eventually the models outgrow it.
+
 What changed:
 
 - **Whole questions.** "Is anything all three?" is a headline; "is there anything that does all three?" is a question
@@ -120,6 +130,9 @@ What changed:
 - **A name and its explanation are two sentences.** "X, the Y:" explains in passing, and the listener is still
   holding X when Y arrives. Say the name, then "These are ...", "That is ...", "It is ...". (The term check accepts
   the explanation in the sentence just after the name.)
+- **Every clause has its subject and verb.** "then is outgrown" leaves the listener to work out what is outgrown, and
+  by whom; "but eventually the models outgrow it" says it. Fragments that a reader fills in from the page are lost aloud.
+- **No ", where ..." or ", which ..." hung on the end** of a sentence to explain its last word: say it as the next sentence.
 - **Verbs, not lists of qualities.** "real-time, adaptive, and complete" is three labels; "they work in real time,
   they adapt, and they keep everything" is three things they do.
 - **No asides in brackets or between two dashes, no "e.g.", "i.e.", "vs." or slashes**: a listener loses the main
@@ -171,6 +184,10 @@ screen; they are not a reason to go on. The first sentence of a scene carries th
   hint names the sentences and what it found.
 
 A hint is a question: a sentence can open on a fresh word and still follow. The story reader rules on each.
+
+Colons, semicolons, asides and abbreviations in the narration are more than a hint: `p2v check` WARNs on each sentence
+that has one, in every job with a story plan. A voice never says them, so there is nothing to rule on. A sentence that
+really has to keep one (a quoted title): script.json `"allow_punctuation": {"scene.k": "why"}`, which the verifier sees.
 
 ## The story reader
 

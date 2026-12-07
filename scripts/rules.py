@@ -645,6 +645,11 @@ def warn_rows(J, C, script):
     """WARN rows for a job on the current schema (older jobs are judged by the rules they were made under). The story
     plan is judged wherever script.json has one, whatever the schema of claims.json."""
     plan = [('WARN', where, what + ' (references/story.md)') for where, what in story.plan_gaps(script)]
+    advice = {k: a for k, _, a in story.WRITTEN}
+    for key, kinds in story.ear_gaps(script):
+        plan.append(('WARN', key, f'narration with {", ".join(kinds)}: the voice reads punctuation as a pause, so it comes out as fragments. '
+                                  + ' '.join(advice[k] + '.' for k in kinds)
+                                  + f' Write it as you would say it (references/story.md, "Write for the ear"; one that must stay: script.json "allow_punctuation": {{"{key}": "why"}})'))
     if schema_of(C) < SCHEMA: return plan
     rows = []
     for key, what in load_gaps(C, script):
@@ -806,6 +811,8 @@ def rule_rows(J, C, script):
         glossed = [f'{", ".join(ms)} = {g}' for ms, g in term_entries(script) if g.lower() != 'common']
         if glossed: add('terms', 'script.json', 'glosses: ' + '; '.join(glossed), 'is each gloss true to the paper, and does it tell this viewer what the thing is, not only what kind of thing? Is a group really one kind?')
         if C.get('allow_load'): add('load', 'claims.json', 'excused from the load limit: ' + '; '.join(f'{k} ({v})' for k, v in C['allow_load'].items()), 'can each of these really not be split?')
+    if script.get('allow_punctuation'): add('ear', 'script.json', 'narration allowed to keep punctuation the voice cannot say: ' + '; '.join(f'{k} ({v})' for k, v in script['allow_punctuation'].items()),
+                                            'does each of these really have to stay written that way?')
     for sid, label, k, m in reveal_gaps(J, script) or []:
         add('reveal', f'on screen ({sid}.{k})', label,
             f'drawn during sentence {sid}.{k}, but first said in {sid}.{m}: the viewer reads a word nobody has said yet. Does it come in with '

@@ -29,12 +29,12 @@ sentence; "to our knowledge", "among", "often" and "arguably" are part of the cl
 threshold and the cause are the paper's. A training-only step is not shown as test-time. "Fixes" is wrong where the
 paper says "mitigates" or "approximates". A formula on screen is a formula of the paper.
 - "The critic used eta = 0.5, so each update aims to close about half of the current TD error." → "The critic used eta = 0.5 with traces, so each update spreads an intended change of about half the TD error over recent predictions."
-- "A new knee reward steers it: too tall, bending is rewarded; too low, straightening is." → "A new knee reward steers the torso toward the commanded height: down when too tall, up when too low."
+- "A new knee reward steers it: too tall, bending is rewarded; too low, straightening is." → "A new knee reward steers the torso toward the commanded height. It pushes it down when it is too tall, and up when it is too low."
 
 **5. Wrong subject: the credit goes to the wrong thing** (13). The model, module, baseline, person or institution in
 the sentence is the one the paper names for that result. A prior method is not labelled as this paper's.
-- "Starting from the pretrained model beats training from scratch: 59.4 versus 46.9 percent." → "For the 86M base predictor, starting from pretraining beats training from scratch: 59.4 versus 46.9 percent."
-- "the paper fought them with a KL penalty and a pretraining mix." → "the paper reduced them by mixing in pretraining updates; its KL penalty guards against reward over-optimization."
+- "Starting from the pretrained model beats training from scratch: 59.4 versus 46.9 percent." → "For the 86M base predictor, starting from pretraining beats training from scratch, 59.4 percent against 46.9."
+- "the paper fought them with a KL penalty and a pretraining mix." → "the paper reduced them by mixing in pretraining updates. Its KL penalty does a different job, and guards against reward over-optimization."
 
 **6. Chart or label mismatch** (6, two of them false alarms). Every drawn label and value is one cell of the cited
 table. A footnote applies only to the bars it is true of. A schematic is marked as a schematic. "Second best" on a bar
@@ -51,7 +51,7 @@ suite usually gives it per agent, so "ProcGen took 16.1 GPU days" reads as the s
 
 **8. Direction: which way is better is reversed** (2). An accuracy read out as an error count; "highest" on a
 lower-is-better metric; a "gain" where the metric got worse.
-- "The supervised model paraphrases, but often wrongly: 8 and 19 of 30." → "…but is accurate on only 8 of 30 TL;DR posts and 19 of 30 news articles."
+- "The supervised model paraphrases, but often wrongly: 8 and 19 of 30." → "…but it is accurate on only 8 of 30 Reddit posts and 19 of 30 news articles."
 
 **9. End card and credits** (1). The last scene shows the paper's license, "not affiliated with the authors" and the
 narration voice with its license. Narration that says the authors are on screen is true only when their names are
@@ -72,7 +72,7 @@ and watches once. Of nine things scored, two were weakest in almost every video,
 video). A sentence carries at most two numbers; a third goes to the chart or the next sentence. One sentence, one
 point. `p2v check` counts both (more than 2 numbers, more than 28 narration words).
 - "Fine-tuned it reaches 59.4, against 46.9 from scratch and 49.4 with frozen blocks, on PushT." → "Fine-tuned, it
-  reaches 59.4 on PushT. From scratch: 46.9." (the frozen-blocks bar is on the chart)
+  reaches 59.4 on PushT. Trained from scratch, it reaches 46.9." (the frozen-blocks bar is on the chart)
 
 **12. Terms nobody explained** (median 10 per video). Every acronym, benchmark, metric and baseline name gets a few
 words that say what it is, in the sentence where it first appears, the one just before or after, or on screen in that

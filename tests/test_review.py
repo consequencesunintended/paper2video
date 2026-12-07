@@ -821,6 +821,19 @@ class Story(unittest.TestCase):
         self.assertEqual([(w, k) for w, k, _ in hs], [('a', 'written')]); self.assertIn('a.0 colon', hs[0][2])
         self.assertEqual(story.written({'lang': 'ko', 'scenes': [{'id': 'a', 's': [['s', '하나: 둘']]}, {'id': 'end', 's': []}]}), {})
 
+    def test_ear_gaps_warn(self):
+        """A colon, semicolon, aside or abbreviation in the narration of a story job is a WARN; a name explained in
+        passing stays a hint; jobs without a plan and excused sentences are left alone."""
+        bitter = 'So the crutch for weaker models becomes a cage for frontier ones: the Bitter Lesson, where built-in knowledge helps at first, then is outgrown.'
+        scr = lambda x, **kw: dict({'lang': 'en', 'story': PLAN, 'scenes': [{'id': 'a', 's': [['sub', x]]}, {'id': 'end', 's': [['x', 'x']]}]}, **kw)
+        self.assertEqual(story.ear_gaps(scr(bitter)), [('a.0', ['colon'])])
+        self.assertEqual(story.ear_gaps(scr('So, what starts as a crutch becomes a cage. That\'s the Bitter Lesson.')), [])
+        self.assertEqual(story.ear_gaps(scr('It slides along the optical flow, the estimated motion, to predict.')), [])   # apposition: a hint only
+        self.assertEqual(story.ear_gaps(scr(bitter, allow_punctuation={'a.0': 'quoted title'})), [])
+        no_plan = scr(bitter); del no_plan['story']; self.assertEqual(story.ear_gaps(no_plan), [])
+        rows = rules.warn_rows('/nonexistent', {}, scr('Most match; the rest is stored.'))
+        self.assertTrue(any(r[1] == 'a.0' and 'semicolon' in r[2] and 'allow_punctuation' in r[2] for r in rows))
+
     def test_transcript_is_what_is_heard(self):
         scr = {'title': 'T', 'scenes': [{'id': 'a', 's': [['H.264 is a codec.', 'H dot 264 is a codec.']]}, {'id': 'end', 's': [['Bye.', 'Bye.']]}]}
         t = story.transcript(scr); self.assertIn('a.0  H dot 264 is a codec.', t); self.assertNotIn('H.264', t)

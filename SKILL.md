@@ -166,8 +166,9 @@ picture that looks like a model output, and use nothing from a project page.
   `p2v story` holds it (`references/story.md`).
 - **Write for the ear.** The narration is heard once. Say the joints ("which is", "so", "because") instead of colons and
   semicolons, give a name and its explanation two sentences ("... video codecs. These are the systems that compress
-  video files."), ask whole questions, use verbs rather than lists of qualities, and no asides in brackets or dashes.
-  Read every scene aloud before moving on (`references/story.md`, "Write for the ear").
+  video files."), ask whole questions, give every clause its subject and verb ("but eventually the models outgrow it",
+  not "then is outgrown"), use verbs rather than lists of qualities, and no asides in brackets or dashes. A colon,
+  semicolon, aside or abbreviation in the narration is a `p2v check` WARN, not a style choice. Read every scene aloud before moving on (`references/story.md`, "Write for the ear").
 - **Show where before how.** Open each mechanism with a location/context cue (what part of the system, where on the car) before the mechanism itself.
 - **A mechanism scene has one idea, one concrete case and a change one can see** (`references/mechanism-scenes.md`). It says almost no numbers and at most a name or two: `p2v check` stops a scene that says more than 4 numbers or more than 3 acronyms and names.
 - **Narration:** Kokoro (Apache-2.0) is the default and is cleared for public use. Do not swap in voices whose terms for public or commercial use are unchecked.

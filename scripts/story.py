@@ -161,6 +161,21 @@ def written(script):
         if found: out[key] = found
     return out
 
+# Punctuation the voice cannot say. Unlike the rest of `written` (a name explained in passing can be fine), these are
+# never how someone talks, so `p2v check` WARNs on them in the narration of a job with a story plan.
+HARD = ('colon', 'semicolon', 'aside', 'abbreviation')
+
+def ear_gaps(script):
+    """[(sentence key, [kinds])]: narration with a colon, a semicolon, an aside or a written abbreviation, for a job held
+    to the story step. A sentence that has to keep one: script.json "allow_punctuation": {"scene.k": "why"}."""
+    if not applies(script): return []
+    excused = set((script.get('allow_punctuation') or {}).keys())
+    out = []
+    for key, kinds in written(script).items():
+        hard = [kind for kind, _ in kinds if kind in HARD]
+        if hard and key not in excused: out.append((key, hard))
+    return out
+
 def hints(script):
     """[(where, kind, text)]: scenes with sentences that stand alone, scene openings that start over, and narration
     written for the eye. English only: the
@@ -260,7 +275,11 @@ What to do:
      never said.
    - "ear": `spoken` when a person explaining this out loud would say these sentences as they are; `written` when one
      or more only works on a page (joints a listener cannot hear, asides, names explained in passing, verbless
-     fragments, a question cut short, abbreviations). Name each such sentence in the note.
+     fragments, a question cut short, abbreviations, a clause with no subject like "then is outgrown", a ", where ..."
+     hung on the end). Example: "So the crutch for weaker models becomes a cage for frontier ones: the Bitter Lesson,
+     where built-in knowledge helps at first, then is outgrown." is `written`; said, it is "So, what starts as a crutch
+     for weaker models becomes a cage for frontier ones. That's the Bitter Lesson. Built-in knowledge helps at first,
+     but eventually the models outgrow it." Name each such sentence in the note.
    - "note": why, with the sentence ids (scene id.index, counted from 0) you mean.
    - "fix": for a `jump`, a `facts`, a `missed` or a `written`: one concrete rewrite direction (the question to open
      with, the sentence that should pick up the one before and how, the stakes to say first, the running example to
