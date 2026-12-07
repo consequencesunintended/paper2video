@@ -39,6 +39,18 @@ PAPER = ('Our method reaches 60.9 accuracy. The dataset has 42 scenes.\nTable 2:
          'Table 5: Other results.\nBaseline   77.7\n')
 
 
+class PluginVersion(unittest.TestCase):
+    def test_versions_match(self):
+        """Claude Code offers an update only when the version changes: plugin.json and the marketplace entry carry the
+        same one, and CHANGELOG.md says what it is."""
+        plugin = json.load(open(os.path.join(ROOT, '.claude-plugin', 'plugin.json')))
+        market = json.load(open(os.path.join(ROOT, '.claude-plugin', 'marketplace.json')))
+        entry = next(p for p in market['plugins'] if p['name'] == plugin['name'])
+        self.assertRegex(plugin.get('version', ''), r'^\d+\.\d+\.\d+$')
+        self.assertEqual(entry.get('version'), plugin['version'])
+        self.assertIn(f"## {plugin['version']}", open(os.path.join(ROOT, 'CHANGELOG.md')).read())
+
+
 class Numbers(unittest.TestCase):
     def test_tokens(self):
         cases = {

@@ -1,11 +1,15 @@
 {
   "name": "sunandbean",
   "description": "Claude Code plugins by Sunbin Kim",
-  "owner": { "name": "Sunbin Kim", "url": "https://github.com/SunandBean" },
+  "owner": {
+    "name": "Sunbin Kim",
+    "url": "https://github.com/SunandBean"
+  },
   "plugins": [
     {
       "name": "paper2video",
       "source": "./",
+      "version": "1.0.0",
       "description": "arXiv paper in, narrated and fact-checked explainer video out"
     }
   ]
