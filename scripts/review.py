@@ -630,6 +630,19 @@ def story_block(job, J, script):
     st = story.state(J, script)
     return None if st['status'] == 'pass' else st['why']
 
+def script_ready(job, J):
+    """None when a script-only run is done (the script and claims check clean, the story read passed or is not asked
+    for), else what is missing. The check is run as `p2v story` runs it: a preview older than the script does not count."""
+    script = read_json(os.path.join(J, 'script.json'))
+    if script is None or not os.path.isfile(os.path.join(J, 'paper', 'paper.txt')) or read_json(os.path.join(J, 'claims.json')) is None:
+        return 'no script.json and claims.json yet'
+    T = os.path.join(ROOT, 'templates', 'job', 'script.json')
+    if read(os.path.join(J, 'script.json')).strip() == read(T).strip(): return 'script.json is still the template'
+    rows, C, script, _ = check_rows(job, J)
+    bad = [r for r in rows if r[0] in ('FAIL', 'WARN') and r[1] != 'onscreen']
+    if bad: return f'`p2v check {job}` is FAIL {sum(r[0] == "FAIL" for r in bad)} WARN {sum(r[0] == "WARN" for r in bad)}'
+    return story_block(job, J, script)
+
 def story_fix_note(J, used):
     left = story.MAX_ROUNDS - used
     return (f'Rewrite what {J}/STORY.md lists under "to fix" ({used} of {story.MAX_ROUNDS} rounds used, {left} left' + ('; the next one is the last' if left == 1 else '') + '),\n'
@@ -663,7 +676,9 @@ def cmd_story(args):
             if r[0] in ('FAIL', 'WARN'): print(f'{r[0]:6} {r[1]:10} {r[2]}')
         print(f'\nnot ready: `p2v check {job}` is FAIL {nf} WARN {nw}. The story reader starts from FAIL 0 WARN 0.'); return 1
     st = story.state(J, script)
-    nxt = 'Next: write the scenes, then p2v tts ' + job if not any(f.endswith('.js') and read(os.path.join(J, f)).strip() != read(os.path.join(ROOT, 'templates', 'job', f)).strip() for f in os.listdir(J)) else f'Next: p2v tts {job} && p2v preview {job}'
+    scenes_written = any(f.endswith('.js') and read(os.path.join(J, f)).strip() != read(os.path.join(ROOT, 'templates', 'job', f)).strip() for f in os.listdir(J))
+    nxt = (f'Next: p2v tts {job} && p2v preview {job}' if scenes_written else
+           f'A script-only run stops here: report the story plan, {J}/STORY.md and where the files are. Otherwise next: write the scenes, then p2v tts {job}')
     if st['status'] == 'pass' and '--again' not in flags: print(f'{st["why"]}. {nxt}'); return 0
     if st['status'] in ('fix', 'stale') and st['open'] >= story.MAX_ROUNDS and '--again' not in flags:
         print(f'{st["open"]} story rounds without a PASS are used up: stop and report BLOCKED (needs user) with the open items of {J}/STORY.md.\n'

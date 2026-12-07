@@ -871,6 +871,33 @@ class Story(unittest.TestCase):
             code, out = run(d, 'verify', 'j', env={'P2V_STORY': 'off', 'P2V_REVIEWER': 'off'}); self.assertEqual(code, 5, out)
             self.assertIn('story     off', run(d, 'models', env={'P2V_STORY': 'off'})[1])
 
+    def test_script_only(self):
+        e = {**{k: v for k, v in os.environ.items() if not k.startswith('P2V_')}, 'P2V_REVIEWER': 'off'}
+        ready = lambda d: subprocess.run([sys.executable, '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import review; print(review.script_ready("j", sys.argv[2]))',
+                                          os.path.join(ROOT, 'scripts'), os.path.join(d, 'j')], env={**e, 'P2V_JOBS': d, 'P2V_HOME': d}, capture_output=True, text=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as d:
+            J = self.job(d)
+            shutil.copy(os.path.join(ROOT, 'templates', 'job', 'scenes.js'), os.path.join(J, 'scenes.js'))   # no scenes written: a script-only run,
+            for f in ('onscreen.json', 'preview_01.jpg', 'timing.json'): os.remove(os.path.join(J, 'build', f))   # and no narration or preview
+            self.assertIn('there is no STORY.md yet', ready(d))                 # the script checks clean, the story read has not run
+            code, out = run(d, 'story', 'j', env=self.tool(d, STORY_PASS)); self.assertEqual(code, 0, out)
+            self.assertIn('A script-only run stops here', out)
+            self.assertEqual(ready(d), 'None')
+            doc = json.load(open(os.path.join(J, 'script.json'))); doc['story'].pop('answer'); json.dump(doc, open(os.path.join(J, 'script.json'), 'w'))
+            self.assertIn('WARN', ready(d))                                       # a check that is not clean is not done
+        # p2v run: --script-only is for a paper, and the Antigravity writer gets it as the override words
+        p2v = lambda *a: subprocess.run([os.path.join(ROOT, 'p2v'), *a], env=e, capture_output=True, text=True)
+        for args in (['run', 'short', 'j', '--script-only'], ['run', '--selftest', '--script-only']):
+            r = p2v(*args); self.assertEqual(r.returncode, 2, r.stdout + r.stderr); self.assertIn('--script-only is for a paper', r.stdout)
+        sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+        import writer
+        seen = {}
+        real = writer.run
+        writer.run = lambda h, m, req, script_only=False: seen.update(h=h, req=req, so=script_only) or 0
+        try: writer.main(['agy:gemini', '2612.04174', '3 min', '--script-only'])
+        finally: writer.run = real
+        self.assertEqual(seen, {'h': 'agy', 'req': ['2612.04174', '3 min'], 'so': True})
+
     def test_status(self):
         with tempfile.TemporaryDirectory() as d:
             self.job(d)

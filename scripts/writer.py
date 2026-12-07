@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`p2v run` with a writer that is not the claude CLI: the whole skill in one headless session of another harness.
 
-    p2v run <arxiv link or id> [request words] --writer agy:<model>
+    p2v run <arxiv link or id> [request words] --writer agy:<model> [--script-only]
     p2v run --selftest --writer agy:<model>
 
 `p2v run` hands over here when the writer (--writer, P2V_WRITER, or "writer" in p2v.config.json) names a harness other
@@ -11,6 +11,8 @@ tools (`p2v models story=claude:sonnet verifier=claude:sonnet reviewer=agy:gemin
 session to hand them to. As in `p2v bench`, a session that ends before the video exists is started again on the same
 files (after a wait, when the server was too busy for the model), and a provider limit (a used-up quota) or two sessions
 in a row that change nothing stop the run.
+With --script-only the sessions stop after the story read (SKILL.md steps 1 to 5b: the script, the claims and STORY.md,
+no scenes, narration or video), and a run counts as done once the check is clean and the story read passed.
 Log: <work>/logs/<job>.writer.log (every session), <work>/logs/<job>.json (the summary).
 """
 import glob, json, os, re, signal, subprocess, sys, time
@@ -85,8 +87,9 @@ def interrupt(*_):
     raise KeyboardInterrupt
 
 
-def run(harness, model, request):
+def run(harness, model, request, script_only=False):
     v, r = readers_or_exit()
+    if script_only: request = list(request) + ['script', 'only']   # the override SKILL.md knows: stop after the story read
     job = subprocess.run([sys.executable, os.path.join(HERE, 'fetch_paper.py'), '--id', request[0]], capture_output=True, text=True).stdout.strip()
     if not job: sys.exit(f'not an arXiv link or id: {request[0]}')
     J, paper = os.path.join(JOBS, job), ' '.join(request)
@@ -98,12 +101,13 @@ def run(harness, model, request):
     server = bench.step_server(os.path.join(logs, f'.requests-{job}'), env)
     guard, started, spent, sessions, idle, code = guard_paths(), time.time(), 0.0, 0, 0, None
     waits = waited = 0                                  # sessions the server was too busy for: in a row, and in all
-    again = os.path.isdir(J) and not finished(J, job)   # a run stopped earlier (a quota, a stuck step): its first session carries on
+    done_ = (lambda: review.script_ready(job, J) is None) if script_only else (lambda: finished(J, job))
+    again = os.path.isdir(J) and not done_()   # a run stopped earlier (a quota, a stuck step): its first session carries on
     signal.signal(signal.SIGTERM, interrupt)            # a kill ends like Ctrl-C: the session stops, the summary is still written
     try:
         with open(log_path, 'a', encoding='utf-8') as log:
             while spent < MINUTES * 60 and sessions - waited <= bench.MAX_RESUMES:
-                if sessions and finished(J, job): break
+                if sessions and done_(): break
                 lead = bench.RESUME.format(paper=paper, jobs=JOBS, p2v=bench.P2V, job=job) if sessions or again else ''
                 argv, extra = bench.harness_cmd(harness, model, WORK, paper, lead=lead, jobs=JOBS, guard=guard)
                 log.write(f'\n===== session {sessions + 1}{" (resume)" if sessions else ""} {time.strftime("%Y-%m-%d %H:%M")} =====\n'); log.flush()
@@ -132,14 +136,16 @@ def run(harness, model, request):
         code = 'interrupted'; print('\np2v run: stopped. Run the same command again: it carries on', flush=True)
     finally:
         server.terminate()
-    done = finished(J, job)
+    done = done_()
     json.dump({'job': job, 'writer': f'{harness}:{model}', 'verifier': v['spec'], 'reviewer': r['spec'], 'started': time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(started)),
-               'minutes': round(spent / 60, 1), 'sessions': sessions, 'exit': code, 'video': video_of(job) if done else None}, open(summary, 'w'), indent=1)
+               'minutes': round(spent / 60, 1), 'sessions': sessions, 'exit': code, 'script_only': script_only,
+               'video': video_of(job) if done and not script_only else None}, open(summary, 'w'), indent=1)
     # the last session's final report, as `p2v run` prints claude's
     text = bench.read(log_path)
     last = re.split(r'(?m)^===== session .*=====$', text)[-1].strip()
     print(last[-6000:])
-    print(f'\np2v run: {"video " + video_of(job) if done else "no finished video"} after {sessions} session(s), {round(spent / 60)} min', flush=True)
+    what = (f'script and story read done in {J}' if done else f'script not done: {review.script_ready(job, J)}') if script_only else ('video ' + video_of(job) if done else 'no finished video')
+    print(f'\np2v run: {what} after {sessions} session(s), {round(spent / 60)} min', flush=True)
     return 0 if done else 1
 
 
@@ -150,7 +156,8 @@ def main(argv):
         sys.exit(f'p2v run: writer "{argv[0]}": use claude:<model> (or a bare model) or {" / ".join(h + ":<model>" for h in HARNESSES)}')
     if argv[1] == '--selftest': return selftest(harness, model)
     if argv[1] == 'short': sys.exit('p2v run short: only the claude CLI writes shorts unattended for now (--writer claude:<model>)')
-    return run(harness, model, argv[1:])
+    rest = [a for a in argv[1:] if a != '--script-only']
+    return run(harness, model, rest, script_only='--script-only' in argv[1:])
 
 
 if __name__ == '__main__':

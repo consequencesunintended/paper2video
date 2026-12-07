@@ -46,7 +46,8 @@
 #   p2v smoke [--ko] [--short]  end-to-end toolchain test (--short also renders the portrait fixture _smoke/shorts/demo;
 #                             with --ko as well, the Korean portrait fixture _smoke_ko/shorts/demo)
 #   p2v test                  fast regression tests (no tools or network needed)
-#   p2v run <link> [overrides] [--writer <spec>]  unattended run (log in <work>/logs/). The writer: claude:<model> or a
+#   p2v run <link> [overrides] [--writer <spec>] [--script-only]  unattended run (log in <work>/logs/).
+#                             --script-only: stop after the story read (script.json, claims.json, STORY.md; no video). The writer: claude:<model> or a
 #                             bare model runs `claude -p`; agy:<model> a headless Antigravity session (scripts/writer.py),
 #                             which needs command-line readers (p2v models). Default: "writer" in p2v.config.json.
 #                             A claude model may end in an effort: claude:opus-high (also for the readers)
@@ -220,17 +221,19 @@ unattended_flags() {
 run_unattended() {
   # the writer: --writer <spec>, else P2V_WRITER, else "writer" in <work>/p2v.config.json, else the claude CLI's default model.
   # claude:<model> or a bare model runs `claude -p` below; agy:<model> (another harness) runs scripts/writer.py
-  local writer="" rest=()
+  local writer="" rest=() script_only=""
   while [ $# -gt 0 ]; do
-    case "$1" in --writer) writer="${2:-}"; shift; [ $# -gt 0 ] && shift ;; --writer=*) writer="${1#--writer=}"; shift ;; *) rest+=("$1"); shift ;; esac
+    case "$1" in --writer) writer="${2:-}"; shift; [ $# -gt 0 ] && shift ;; --writer=*) writer="${1#--writer=}"; shift ;;
+                 --script-only) script_only=1; shift ;; *) rest+=("$1"); shift ;; esac
   done
   set -- ${rest[@]+"${rest[@]}"}
   [ $# -ge 1 ] || { echo "usage: p2v run <arxiv link or id> [overrides] [--writer <harness:model>] | p2v run short <job id> [slug] | p2v run --selftest [--writer ...]"; exit 2; }
+  if [ -n "$script_only" ] && { [ "$1" = short ] || [ "$1" = --selftest ]; }; then echo "p2v run: --script-only is for a paper (p2v run <link> --script-only)"; exit 2; fi
   need_tools
   [ -n "$writer" ] || writer="${P2V_WRITER:-$("$SYSPY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("writer") or "")' "$P2V_HOME/p2v.config.json" 2>/dev/null || true)}"
   case "$writer" in
     claude:*) writer="${writer#claude:}" ;;
-    *:*) exec "$PY" "$ROOT/scripts/writer.py" "$writer" "$@" ;;
+    *:*) exec "$PY" "$ROOT/scripts/writer.py" "$writer" "$@" ${script_only:+--script-only} ;;
   esac
   command -v claude >/dev/null || { echo "p2v run needs the claude CLI on PATH"; exit 1; }
   unattended_flags
@@ -249,7 +252,7 @@ run_unattended() {
     need_job "$2"; id="$2"; mkdir -p "$P2V_HOME/logs"; log="$P2V_HOME/logs/${id}_short${3:+-$3}.json"
   else
     id=$("$SYSPY" "$ROOT/scripts/fetch_paper.py" --id "$1") || { echo "not an arXiv link or id: $1"; exit 2; }
-    mkdir -p "$P2V_HOME/logs"; log="$P2V_HOME/logs/$id.json"
+    mkdir -p "$P2V_HOME/logs"; log="$P2V_HOME/logs/$id${script_only:+.script}.json"
   fi
   echo "paper2video: $id  (log: $log)"
   if [ -n "$writer" ]; then   # a name may end in an effort, as Antigravity's do: opus-high runs --model opus --effort high
@@ -259,7 +262,7 @@ run_unattended() {
       *) UNATTENDED+=(--model "$writer") ;;
     esac
   fi
-  (cd "$P2V_HOME" && claude -p "/paper2video $*" "${UNATTENDED[@]}" < /dev/null > "$log")
+  (cd "$P2V_HOME" && claude -p "/paper2video $*${script_only:+ script only}" "${UNATTENDED[@]}" < /dev/null > "$log")
   "$SYSPY" -c "import json,sys; d=json.load(open(sys.argv[1])); print(d.get('result','')); sys.exit(1 if d.get('is_error') else 0)" "$log"
 }
 

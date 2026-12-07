@@ -35,6 +35,7 @@ Run the whole pipeline below with these defaults:
 
 | Default | Value | User can override with |
 |---|---|---|
+| How far | the whole pipeline, to the MP4 | "script only" (also "script-only", `--script-only`): steps 1 to 5b, then stop (see **Script only**) |
 | Length | 4-5 min, 10-14 scenes | "3 min" |
 | Language / voice | **English**, Kokoro `af_heart` | `ko` / `Korean` / `한국어` → Korean (Supertonic 3 voice `F1`); another voice id (Kokoro `am_michael`..., Supertonic `F1`-`F5`, `M1`-`M5`) |
 | Story read | step 5b: a **fresh-context reader** gets only the subtitles in order and the abstract, like a viewer, and says per scene whether it follows from the one before, whether it is one paragraph toward its point or a run of stand-alone facts, and whether the point lands (`references/story.md`) | "story reader codex", "no story read" → `p2v models story=...` (`off` to skip) |
@@ -61,6 +62,15 @@ When the overrides ask for Korean:
 - `tts.py` picks Supertonic 3 automatically for non-English `lang` (first run downloads the model).
 - `claims.json` quotes stay verbatim English from the paper; claim `text` may be Korean.
 - Rendering needs a Korean font (macOS has Apple SD Gothic Neo; on Linux install Noto Sans CJK).
+
+## Script only
+When the overrides say "script only": run steps 1 to 5b and stop there, once `p2v story` exits 0 (or the story read is
+off and `p2v check` is FAIL 0, WARN 0). Write no scenes, record no narration, verify, review or render nothing. The
+script is the length the video would have (the length override still applies). Then report, instead of the final report:
+the story question and answer, and per scene its `q` and `point` (a table) · STORY.md verdict, rounds and what was
+rewritten for it · the `retell:` line of the last round · paths of `script.json`, `claims.json`, `STORY.md` and
+`build/story/r<N>/transcript.md` · wall-clock time. A later `/paper2video <id>` without the override carries the same job
+on from step 6 (`p2v status <id>` says so); it does not write the script again.
 
 ## Final report (always, at the end)
 Per step: done / failed + output path · STORY.md verdict, rounds and what was rewritten for it · VERIFY.md verdict and open items · REVIEW.md verdict, who reviewed (the `reviewer:` line),
