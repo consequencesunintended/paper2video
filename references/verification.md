@@ -72,7 +72,7 @@ title card carries one drawn picture of the paper's core idea (`scene-authoring.
 Load, terms and labels (same schema; error types 11 and 12). WARN for: a subtitle with more than 2 numbers (counts of
 one digit do not count) or a narration sentence of more than 28 words, unless `claims.json` `"allow_load"` excuses the
 sentence with a reason; an acronym or coined name (`VLA`, `mIoU`, `RT-2-X`) in a subtitle, or only drawn in a scene (a
-chart row, an axis label; known after `p2v preview`), that `script.json` `"terms"` does not list; a listed term whose gloss is neither in the sentence where it first appears, nor in the one before, nor
+chart row, an axis label; known after `p2v preview`), that `script.json` `"terms"` does not list; a listed term whose gloss is neither in the sentence where it first appears, nor in the one before or after (in the same scene), nor
 on screen in that scene (`"terms": { "LIBERO": "benchmark of simulated tasks", "FID": "common" }`; `"common"` means this
 audience knows it, and the verifier is shown every term marked so). A gloss is matched by its words, so write it as the
 short phrase the video says or draws ("benchmark of simulated tasks" for "LIBERO, a benchmark of simulated tasks"). When

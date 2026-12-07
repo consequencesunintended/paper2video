@@ -257,6 +257,15 @@ class Explanation(unittest.TestCase):
             with tempfile.TemporaryDirectory() as d:  # drawn in the scene, or said in the sentence
                 self.job(d, 'It beats OpenVLA on the test.' if kw else 'It beats OpenVLA, an open robot model trained on many robot types.', terms={'OpenVLA': G}, **kw)
                 _, out = check(d, 'j'); self.assertIn('FAIL 0  WARN 0', out)
+        with tempfile.TemporaryDirectory() as d:      # said in the sentence just after the name, as it is said aloud
+            J = self.job(d, 'It beats OpenVLA on the test.', terms={'OpenVLA': G})
+            doc = json.load(open(os.path.join(J, 'script.json')))
+            doc['scenes'][0]['s'].append(['That is an open robot model trained on many robot types.'] * 2); json.dump(doc, open(os.path.join(J, 'script.json'), 'w'))
+            os.utime(os.path.join(J, 'build', 'onscreen.json'))
+            _, out = check(d, 'j'); self.assertIn('FAIL 0  WARN 0', out)
+            doc['scenes'][0]['s'].pop(); doc['scenes'][1]['s'].insert(0, ['That is an open robot model trained on many robot types.'] * 2)   # but not in the next scene
+            json.dump(doc, open(os.path.join(J, 'script.json'), 'w')); os.utime(os.path.join(J, 'build', 'onscreen.json'))
+            _, out = check(d, 'j'); self.assertIn(f'its gloss "{G}" is neither', out)
         with tempfile.TemporaryDirectory() as d:      # "common": no gloss needed, and the verifier is shown the list
             J = self.job(d, 'It beats OpenVLA on the test.', terms={'OpenVLA': 'common'})
             _, out = check(d, 'j'); self.assertIn('FAIL 0  WARN 0', out)
@@ -795,6 +804,29 @@ class Story(unittest.TestCase):
         self.assertEqual(story.alone(scr(told)), {})
         self.assertEqual([k for k, _ in story.alone(scr(video))['select']], ['select.1', 'select.2', 'select.3'])
 
+    def test_written_for_the_eye(self):
+        """Narration that only works on a page is flagged; the same said aloud is not."""
+        one = lambda x: [k for k, _ in story.written({'lang': 'en', 'scenes': [{'id': 'a', 's': [['sub', x]]}, {'id': 'end', 's': [['x', 'x']]}]}).get('a.0', [])]
+        self.assertEqual(one('Is anything all three? Video codecs, the compression inside video files: real-time, adaptive, and complete.'), ['colon'])
+        self.assertEqual(one('So, is there anything that does all three? Yes, video codecs. These are the systems that compress video files.'), [])
+        self.assertEqual(one('Most of it matches; the rest is stored.'), ['semicolon'])
+        self.assertEqual(one('The codec slides its frame along the optical flow, the estimated motion, to predict the next one.'), ['apposition'])
+        self.assertEqual(one('Whatever its size, a box is shrunk to the same thumbnail.'), [])            # an introduction, not an aside
+        self.assertEqual(one('It sees the first frame, the latest chunk, and the memory.'), [])             # a list
+        self.assertEqual(one('Yes—video codecs.'), [])                                                      # one dash is a spoken pause
+        self.assertEqual(one('The model (a big one) is slow.'), ['aside'])
+        self.assertEqual(one('It is fast, e.g. on video.'), ['abbreviation'])
+        self.assertEqual(one('At 12:30 it starts.'), [])                                                    # a time is not a joint
+        hs = story.hints({'lang': 'en', 'scenes': [{'id': 'a', 's': [['s', 'One part: another part.']]}, {'id': 'end', 's': [['x', 'x']]}]})
+        self.assertEqual([(w, k) for w, k, _ in hs], [('a', 'written')]); self.assertIn('a.0 colon', hs[0][2])
+        self.assertEqual(story.written({'lang': 'ko', 'scenes': [{'id': 'a', 's': [['s', '하나: 둘']]}, {'id': 'end', 's': []}]}), {})
+
+    def test_transcript_is_what_is_heard(self):
+        scr = {'title': 'T', 'scenes': [{'id': 'a', 's': [['H.264 is a codec.', 'H dot 264 is a codec.']]}, {'id': 'end', 's': [['Bye.', 'Bye.']]}]}
+        t = story.transcript(scr); self.assertIn('a.0  H dot 264 is a codec.', t); self.assertNotIn('H.264', t)
+        d = story.digest(scr); scr['scenes'][0]['s'][0][1] = 'H dot two sixty four is a codec.'
+        self.assertNotEqual(story.digest(scr), d)                                                           # a narration change is a new script to read
+
     def test_judge(self):
         scr = {'scenes': STORY_SCENES}
         self.assertEqual(story.judge(STORY_PASS, scr), ('PASS', []))
@@ -802,6 +834,13 @@ class Story(unittest.TestCase):
         self.assertIn('a: point missed', story.judge(STORY_PASS.replace('| delivered |', '| missed |'), scr)[1])
         old = '# Story j\n| scene | for the viewer | link | shape | note | fix |\n|---|---|---|---|---|---|\n| a | r | start | lists | n | merge |\ncore: landed\nstory: PASS\n'
         self.assertEqual(story.judge(old, scr)[1], ['a: lists (merge)'])   # a report of the first version (no point column)
+        ear = ('# Story j\n| scene | for the viewer | link | shape | point | ear | note | fix |\n|---|---|---|---|---|---|---|---|\n'
+               '| a | r | start | paragraph | delivered | written | a.0 colon | "So, how accurate is it?" |\ncore: landed\nstory: PASS\n')
+        self.assertEqual(story.judge(ear, scr), ('FIX', ['a: written for the eye ("So, how accurate is it?")']))
+        self.assertEqual(story.judge(ear.replace('| written |', '| spoken |'), scr), ('PASS', []))
+        moved = ear.replace('| scene | for the viewer | link | shape | point | ear |', '| scene | for the viewer | ear | link | shape | point |').replace(
+            '| r | start | paragraph | delivered | written |', '| r | written | start | paragraph | delivered |')
+        self.assertEqual(story.judge(moved, scr)[1], ['a: written for the eye ("So, how accurate is it?")'])   # columns found by name
         self.assertEqual(story.judge(STORY_PASS.replace('landed', 'missed'), scr)[0], 'FIX')
         self.assertIn('a: no row', story.judge(STORY_PASS.replace('| a |', '| b |'), scr)[1])
         self.assertIsNone(story.extract('no report here'))

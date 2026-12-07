@@ -75,8 +75,10 @@ point. `p2v check` counts both (more than 2 numbers, more than 28 narration word
   reaches 59.4 on PushT. From scratch: 46.9." (the frozen-blocks bar is on the chart)
 
 **12. Terms nobody explained** (median 10 per video). Every acronym, benchmark, metric and baseline name gets a few
-words that say what it is, in the sentence where it first appears or on screen in that scene: "LIBERO, a benchmark of
-simulated kitchen tasks". A gloss says what sets the thing apart, in the paper's words: who made it, what it is trained
+words that say what it is, in the sentence where it first appears, the one just before or after, or on screen in that
+scene. Said aloud, it is a sentence of its own more often than an aside: "They test it on LIBERO. That is a benchmark of
+simulated kitchen tasks." reads better heard than "LIBERO, a benchmark of simulated kitchen tasks:" (references/story.md,
+"Write for the ear"). A gloss says what sets the thing apart, in the paper's words: who made it, what it is trained
 on, what it measures. "RT-2-X, another robot model" names a kind and explains nothing, and four of those in a row make
 a scene tedious. Names of one kind (the baselines of a chart) are shown once, as a group, on screen: a legend
 ("compared with: robot models trained on large multi-robot datasets"), a chart row's second line. Drawing a gloss costs

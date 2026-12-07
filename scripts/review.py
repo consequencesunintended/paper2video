@@ -9,7 +9,7 @@
     (p2v render calls `gate`)      a job on the current schema renders only after both passed for exactly these files
 
 The writer of a video does not grade it. Three readers do, one after the other:
-  story     before the narration is recorded: a reader who gets only the subtitles in order (and the abstract), like a
+  story     before the narration is recorded: a reader who gets only the narration text in order (and the abstract), like a
             viewer hearing the video once, says per scene whether it follows from the one before, whether it is one paragraph or
             reads as facts, and whether it lands its point (scripts/story.py, references/story.md) -> STORY.md. Jobs whose script.json has a "story" plan.
   verifier  a fresh subagent of the session. It follows build/VERIFY_brief.md (all five layers of
@@ -653,6 +653,9 @@ def story_fix_note(J, used):
             '  what the one before said and takes it one step further (stakes, the move, what it buys, the price); bring back the\n'
             '  running example. Facts that do not serve the point go to the screen or out.\n'
             '- a point `missed`: end the scene on its point, said plainly, not on a loose fact.\n'
+            '- a `written`: say it the way you would out loud. Joints you can hear ("which is", "so", "because") instead of colons and\n'
+            '  semicolons; a name and its explanation as two sentences ("... video codecs. These are the systems that compress video.");\n'
+            '  whole questions ("is there anything that does all three?"), not fragments. Change the narration and the subtitle together.\n'
             '- `core: missed`: the scenes that carry the paper\'s main idea get the time; side details get less.\n'
             '- The facts stay as the paper has them: a new sentence is a new claim (claims.json "used_in"), checked like the rest.\n'
             f'Then `p2v check` again, and run `p2v story` again. A finding you think is wrong: say why in {J}/STORY_reply.md, then run it again.')
@@ -690,7 +693,7 @@ def cmd_story(args):
     if agent and os.path.isfile(os.path.join(P, 'REPORT.md')) and read(os.path.join(P, 'inputs')).strip() == st['digest']:
         report = story.extract(read(os.path.join(P, 'REPORT.md')))
         if not report:
-            print(f'{P}/REPORT.md is not in the required format (a "# Story {job}" heading, a table with a row per scene (link, shape, point), a core: line and a last line\n'
+            print(f'{P}/REPORT.md is not in the required format (a "# Story {job}" heading, a table with a row per scene (link, shape, point, ear), a core: line and a last line\n'
                   '`story: PASS|FIX`). Send it back to the same reader to rewrite, then run this again.'); return 5
     else:
         shutil.rmtree(P, ignore_errors=True)

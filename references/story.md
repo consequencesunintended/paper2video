@@ -63,10 +63,10 @@ After (the same facts, as one paragraph toward the point):
 
 > Every box the codec keeps is something the model will have to read later, so the trick is to make each one count.
 > Whatever its size, a box is shrunk to the same thumbnail, so it costs exactly one token.
-> That's what makes size useful: one big box, up to 256 pixels, covers the whole strip of field the pan revealed, while
+> That's what makes size useful. One big box, up to 256 pixels, covers the whole strip of field the pan revealed, while
 > a small one, down to 32, spends its token on the ball, where the detail is.
-> So choosing is simple: keep adding whichever box removes the most error, and skip what was already predicted well.
-> And it doesn't need to be perfect: the next window is predicted from this patched frame, so anything missed now gets
+> So choosing is simple. Keep adding whichever box removes the most error, and skip what was already predicted well.
+> And it doesn't need to be perfect, because the next window is predicted from this patched frame, so anything missed now gets
 > another chance.
 
 Before (a result scene as four findings):
@@ -81,20 +81,58 @@ Before (a result scene as four findings):
 
 After (stakes, the test, what it showed, the price, the bonus):
 
-> Cheap memory is worthless if the video drifts: the person you saw at the start should still be the same person later.
+> Cheap memory is worthless if the video drifts. The person you saw at the start should still be the same person later.
 > To test only the memory, the authors trained three copies of one 14-billion-parameter generator on 15-second clips,
 > identical except for how they keep the past.
 > The copy with codec memory kept its subjects the most consistent, more than even the one that keeps everything, and
 > that's exactly what a memory is for.
 > It also beats its twin without the codec on smoothness and visual quality in every 5-second segment.
-> The price shows up elsewhere: it follows the text prompt least well of the three.
-> And the memory survives being sped up: distilled to a 4-step generator, it scores the best VBench total among the
+> The price shows up elsewhere. It follows the text prompt least well of the three.
+> And the memory survives being sped up. Distilled to a 4-step generator, it scores the best VBench total among the
 > distilled models compared.
 
 What changed, in both: no fact was added and none dropped (the framing words, "the person you saw at the start", are
 checked against the paper like every other sentence). The first sentence says why the scene matters; every later one
 opens on what was just said ("That's what makes size useful", "So choosing is simple", "The price shows up elsewhere")
 or carries it on; the running example comes back; numbers arrive as the payoff of a step, not as the content.
+
+## Write for the ear
+
+The narration is heard once, not read. A sentence that is fine on a page can fail aloud: the punctuation that holds it
+together is silent, so a voice turns it into fragments with pauses between them. Write the narration the way you would
+say it to someone sitting next to you, then read it aloud (in your head, at speaking pace) before you move on.
+
+Before (fine to read, clipped to hear):
+
+> Is anything all three? Video codecs, the compression inside video files: real-time, adaptive, and complete.
+
+After (the same facts, as they would be said):
+
+> So, is there anything that does all three? Yes, video codecs. These are the systems that compress video files.
+> They work in real time, they adapt to what is on screen, and they keep everything.
+
+What changed:
+
+- **Whole questions.** "Is anything all three?" is a headline; "is there anything that does all three?" is a question
+  someone asks.
+- **The joint is said, not punctuated.** A colon or a semicolon that joins two clauses is a pause to a listener. Say
+  the link ("which is", "so", "because", "and") or make it two sentences.
+- **A name and its explanation are two sentences.** "X, the Y:" explains in passing, and the listener is still
+  holding X when Y arrives. Say the name, then "These are ...", "That is ...", "It is ...". (The term check accepts
+  the explanation in the sentence just after the name.)
+- **Verbs, not lists of qualities.** "real-time, adaptive, and complete" is three labels; "they work in real time,
+  they adapt, and they keep everything" is three things they do.
+- **No asides in brackets or between two dashes, no "e.g.", "i.e.", "vs." or slashes**: a listener loses the main
+  clause, and the voice reads the abbreviation literally.
+- **Signposts are welcome.** "So", "Yes", "Here's the trick", "Now" sound padded on a page and natural aloud. They
+  are what makes it sound like someone explaining rather than someone reading.
+
+Spoken sentences are longer: the same facts take more words. The video keeps its length, so the time comes from
+fewer details (the scene's `point` says which ones matter), not from squeezing the sentences back.
+
+Narration and subtitle are two texts (`[subtitle, narration]`). The subtitle may keep digits and names as they are
+written ("H.264", "CodecMem"); the narration spells them the way the voice should say them ("H dot 264", "Codec
+Mem"). Both are written for the ear: the subtitle is the narration as text, not a shorter written version of it.
 
 ## Follows, or jumps
 
@@ -120,7 +158,7 @@ screen; they are not a reason to go on. The first sentence of a scene carries th
 
 ## Hints from `p2v check`
 
-`p2v check` lists two kinds of hint (never counted; English scripts only; also in the "Story hints" section of
+`p2v check` lists three kinds of hint (never counted; English scripts only; also in the "Story hints" section of
 `build/VERIFY_auto.md`):
 
 - `facts`: sentences after the first of a scene that **stand alone**. A sentence holds on to the one before when it
@@ -128,6 +166,9 @@ screen; they are not a reason to go on. The first sentence of a scene carries th
   the scene's topic (every item of a list about boxes says "box"; that does not tie them). A sentence that only adds one
   more item ("It also ...", "Another ...", "Next, ...") stands alone too. The hint names the sentences.
 - `jump`: a scene whose first sentence shares nothing with the end of the scene before and gives no reason to go on.
+- `written`: narration with punctuation a listener cannot hear: a colon or semicolon joining clauses, an aside in
+  brackets or between two dashes, a name explained in passing ("X, the Y,"), "e.g.", "i.e.", "vs." or a slash. The
+  hint names the sentences and what it found.
 
 A hint is a question: a sentence can open on a fresh word and still follow. The story reader rules on each.
 
@@ -136,8 +177,8 @@ A hint is a question: a sentence can open on a fresh word and still follow. The 
 `p2v story <job>` runs after `p2v check` is clean and before the narration is recorded, because a story is cheapest to
 fix while it is only text. The reader is a fresh subagent (or a command-line tool, `p2v models story=...`) that gets:
 
-- `transcript.md`: the scene titles and subtitles in order, nothing else. It reads this first, as a viewer, and writes
-  down how it would retell the video before it reads anything else.
+- `transcript.md`: the scene titles and the narration, sentence by sentence, in order, nothing else: what the viewer
+  hears. It reads this first, as a viewer, and writes down how it would retell the video before it reads anything else.
 - `abstract.txt`: to judge whether what a viewer keeps is the paper's main idea (`core: landed | missed`).
 - `plan.md`: the question and the point the writer meant each scene to have. It reads this last: it judges what the
   transcript does, not what the plan says it does.
@@ -152,10 +193,11 @@ One row per scene:
 | link | start / follows / jump | does the viewer know why this scene comes next? |
 | shape | paragraph / facts | does each sentence need the one before and take it a step further, or could they be bullet points? |
 | point | delivered / missed | at the end of the scene, does the viewer have its one message? |
+| ear | spoken / written | would someone explaining this out loud say these sentences as they are? |
 
-plus a note with the sentence ids, and for a `jump`, a `facts` or a `missed` one concrete direction to fix it.
-`p2v story` reads the rows: any `jump`, any `facts`, any point `missed`, a `core: missed`, or a scene without a row is
-`story: FIX`, whatever the reader's last line says.
+plus a note with the sentence ids, and for a `jump`, a `facts`, a `missed` or a `written` one concrete direction to fix
+it (for `written`, the sentence as it would be said). `p2v story` reads the rows: any `jump`, any `facts`, any point
+`missed`, any `written`, a `core: missed`, or a scene without a row is `story: FIX`, whatever the reader's last line says.
 
 On FIX: rewrite what it lists (a scene marked `facts`: draft it again as one paragraph toward its point, then split),
 run `p2v check` again (a new sentence is a new claim like any other), and run `p2v story` again. The next round goes to
@@ -163,7 +205,7 @@ a fresh reader with the earlier report, and it reads the whole transcript again 
 break the link into the next). A finding you think is wrong: say why in `STORY_reply.md` and run it again; the reader
 judges the reply on the transcript. At most 3 rounds, then BLOCKED.
 
-The verdict is recorded in `STORY.md` with the script it judged (`inputs:` names the plan and every subtitle). Any later
+The verdict is recorded in `STORY.md` with the script it judged (`inputs:` names the plan and every sentence, subtitle and narration). Any later
 change to a subtitle or to the plan, a fact fix after verification included, makes it stale: `p2v verify` and
 `p2v render` wait until the story read passes again. A fact fix keeps the paragraph: it corrects the sentence in place,
 with its "so" and "but". Scene code and claims are not part of the story read, so a fix to a drawing does not send the

@@ -514,7 +514,7 @@ def informative(gloss, members, known):
 def term_gaps(J, C, script):
     """(unlisted, unexplained, weak, small).
     unlisted     terms in the subtitles, or only drawn, that script.json "terms" does not list
-    unexplained  (term, where, gloss): the gloss is neither in the sentence of first use, nor in the one before it, nor on
+    unexplained  (term, where, gloss): the gloss is neither in the sentence of first use, nor in the one before or after it, nor on
                  screen in that scene. For a group, the first use of any member. None before the first preview.
     weak         (key, gloss, why): a gloss that only names the kind of thing, or the same gloss given to several entries
     small        (key, where, gloss, px): a gloss that is only drawn, in type too small to read
@@ -547,7 +547,10 @@ def term_gaps(J, C, script):
         first_scene = min(drawn, key=lambda d: scene_at[d]) if drawn else None
         if first_said and (first_scene is None or scene_at[scene_of[first_said]] <= scene_at[first_scene]):
             i = idx[first_said]; _, sid, sub, tts = order[i]; where = first_said
-            spoken = ' \n '.join([sub, tts, ' '.join(order[i - 1][2:4]) if i else ''])
+            # the sentence before, or the one after in the same scene: a spoken gloss often follows the name ("... video codecs.
+            # These are the systems that compress video files.") rather than sitting inside its sentence as an aside
+            after = ' '.join(order[i + 1][2:4]) if i + 1 < len(order) and order[i + 1][1] == sid else ''
+            spoken = ' \n '.join([sub, tts, ' '.join(order[i - 1][2:4]) if i else '', after])
         elif first_scene:
             sid, where, spoken = first_scene, f'on screen ({first_scene})', ' \n '.join(t for k, s2, sub, tts in order if s2 == first_scene for t in (sub, tts))
         else: continue
@@ -655,7 +658,7 @@ def warn_rows(J, C, script):
         rows.append(('WARN', key, f'"{term}" is not in script.json "terms": add it with the words that say what it is and what sets it apart (they are said or drawn where it first appears), '
                                   'put it in a group entry with other names of its kind, or "common" if this audience knows it'))
     for term, key, gloss in unexplained or []:
-        rows.append(('WARN', key, f'"{term}" first appears here, but its gloss "{gloss}" is neither in this sentence, nor in the one before, nor on screen in this scene. '
+        rows.append(('WARN', key, f'"{term}" first appears here, but its gloss "{gloss}" is neither in this sentence, nor in the one before or after, nor on screen in this scene. '
                                   'Drawing it costs no narration: a chart row\'s `sub`, or glossary(ctx, [[term, gloss]], x, y, a)'))
     for key, gloss, why in weak:
         rows.append(('WARN', 'terms', f'"{key}": the gloss "{gloss}" does not explain it ({why}). Say what sets it apart, in the paper\'s words (who made it, what it is trained on, what it measures). '

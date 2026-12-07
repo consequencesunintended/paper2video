@@ -8,8 +8,8 @@ questions that chain well, answered by sentences that each stand alone. This fil
 need no reader:
 
   plan_gaps(script)    WARN rows: the story plan in script.json is missing or incomplete
-  hints(script)        sentences that stand alone in their scene, and scene openings that start over (heuristic; for the
-                       writer and the story reader)
+  hints(script)        sentences that stand alone in their scene, scene openings that start over, and narration written for
+                       the eye rather than the ear (heuristic; for the writer and the story reader)
   digest(script)       12 hex characters naming what the story reader judged (the plan and every subtitle, in order)
   state(J, script)     where the story read stands: none | stale | fix | answered | pass
   packet / report      what the story reader gets, and how its report is read
@@ -36,6 +36,18 @@ def _starter():
 MAX_ROUNDS = 3
 SHAPES_BAD = ('facts', 'lists')   # "lists": the word of the first version of the reader's report
 POINTS_BAD = ('missed',)
+EARS_BAD = ('written',)
+
+# Narration is heard once, not read: punctuation that joins or nests clauses on a page ("Video codecs, the compression
+# inside video files: real-time, adaptive, and complete.") comes out of a voice as a short pause between fragments. The
+# spoken form says the joint ("which is", "so", "because") or makes it two sentences.
+WRITTEN = [
+    ('colon', re.compile(r'(?<!\d):(?!\d)'), 'a colon joins two parts on a page; aloud it is a pause. Say the link ("which is", "so", "because") or split it'),
+    ('semicolon', re.compile(r';'), 'a semicolon is not heard: make it two sentences, or join them with "and", "but", "so"'),
+    ('aside', re.compile(r'\(|—[^—]+—|–[^–]+–| - [^-]+ - '), 'an aside in brackets or between two dashes: a listener loses the main clause. Give it its own sentence'),
+    ('apposition', re.compile(r'\w, (?:the|a|an) [^,.:;?!]{3,60}[,:]'), '"X, the Y," explains a name in passing: aloud, say it as its own sentence ("These are ...", "That is ...")'),
+    ('abbreviation', re.compile(r'\b(?:e\.g|i\.e|etc|vs|cf)\b\.?|\w/\w', re.I), 'a written abbreviation or slash: say it in words ("for example", "that is", "versus", "or")'),
+]
 LINKS_BAD = ('jump',)
 
 # Words that carry a reason or a turn from one sentence to the next. A scene whose sentences hold almost none of them is
@@ -125,8 +137,33 @@ def alone(script):
             if adds or not tied: out.setdefault(s['id'], []).append((f"{s['id']}.{k}", adds))
     return out
 
+WRITTEN_APPOSITION = next((k, a) for k, _, a in WRITTEN if k == 'apposition')
+# a clause that opens like this is an introduction, not a name: "Whatever its size, a box is shrunk ...", "Still, the answer holds"
+INTRO = set('whatever if when whenever since after before once while although though because as so but and yes no now then still '
+            'in on at for to with without by from of over under during instead here there today first finally later meanwhile'.split())
+
+def _apposition(text, m):
+    """Is the ", the Y," at m a name explained in passing? Not in a list joined by ", and" / ", or", and not after an
+    introductory clause."""
+    if re.search(r',\s+(?:and|or)\s', text): return False
+    clause = re.split(r'[.?!;:]\s+', text[:m.start() + 1])[-1].strip()
+    first = re.match(r"[A-Za-z']+", clause)
+    return not (first and first.group(0).lower() in INTRO)
+
+def written(script):
+    """{sentence key: [(kind, advice)]}: narration (the TTS text, what is heard) written for the eye. English only."""
+    if (script.get('lang') or 'en') != 'en': return {}
+    out = {}
+    for key, _, sub, tts in sentences({'scenes': script.get('scenes', [])[:-1]}):   # not the end card
+        text = tts or sub
+        found = [(kind, advice) for kind, rx, advice in WRITTEN if kind != 'apposition' and rx.search(text)]
+        if any(_apposition(text, m) for m in WRITTEN[3][1].finditer(text)): found.insert(len([f for f in found if f[0] in ('colon', 'semicolon', 'aside')]), WRITTEN_APPOSITION)
+        if found: out[key] = found
+    return out
+
 def hints(script):
-    """[(where, kind, text)]: scenes with sentences that stand alone, and scene openings that start over. English only: the
+    """[(where, kind, text)]: scenes with sentences that stand alone, scene openings that start over, and narration
+    written for the eye. English only: the
     word lists are English. A hint is a question for the writer and the story reader, never a verdict."""
     if (script.get('lang') or 'en') != 'en': return []
     scenes = script.get('scenes', [])
@@ -146,22 +183,29 @@ def hints(script):
         if not (_content(first) & _content(' '.join(prev))) and not (LINK.search(first) and not ADDITIVE.match(first)) and '?' not in first:
             out.append((s['id'], 'jump', f'opens with "{first[:90]}", which shares no word with the end of {scenes[i - 1]["id"]} and gives no reason to go on: '
                                          'does the viewer know why this comes next?'))
+    w = written(script)
+    for s in scenes[:-1]:
+        keys = [k for k in w if k.rsplit('.', 1)[0] == s['id']]
+        if keys:
+            out.append((s['id'], 'written', 'narration written for the eye: ' + '; '.join(f'{k} {", ".join(kind for kind, _ in w[k])}' for k in keys)
+                        + '. Read it aloud: would someone explaining this say it so? ' + ' '.join(sorted({a for k in keys for _, a in w[k]}))))
     return out
 
 
 def digest(script):
-    """What the story reader judged: the plan and every subtitle, in order (not the claims, not the scene code)."""
-    doc = {'story': script.get('story'), 'scenes': [[s.get('id'), s.get('label', ''), s.get('q', ''), s.get('point', ''), [x[0] for x in s.get('s', [])]] for s in script.get('scenes', [])]}
+    """What the story reader judged: the plan and every sentence (subtitle and narration), in order (not the claims, not the scene code)."""
+    doc = {'story': script.get('story'), 'scenes': [[s.get('id'), s.get('label', ''), s.get('q', ''), s.get('point', ''), [x[:2] for x in s.get('s', [])]] for s in script.get('scenes', [])]}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
 
 
 # ---------- what the reader gets ----------
 def transcript(script):
-    """The video as a viewer meets it: scene titles and subtitles, in order, nothing else."""
-    out = [f'# {script.get("title") or "the video"}', '']
+    """The video as a viewer hears it: scene titles and the narration, sentence by sentence, in order, nothing else.
+    The narration is the text the voice reads (names may be spelled out for it: "Codec Mem", "H dot 264")."""
+    out = [f'# {script.get("title") or "the video"}', '', '(what the narrator says, one line per sentence; names may be spelled out the way the voice reads them)', '']
     for i, s in enumerate(script.get('scenes', [])):
         out.append(f'## {s["id"]}' + (f' ({s["label"]})' if s.get('label') else ''))
-        out += [x[0] for x in s.get('s', [])] + ['']
+        out += [f'{s["id"]}.{k}  ' + ((x[1] if len(x) > 1 and x[1] else x[0])) for k, x in enumerate(s.get('s', []))] + ['']
     return '\n'.join(out)
 
 def plan(script):
@@ -181,15 +225,20 @@ leave the next one. Inside a scene, the sentences are ONE PARAGRAPH split into s
 before said and takes it one step further, toward the one message of the scene. Facts arrive as steps of that
 paragraph (the stakes, then the move, then what it buys, then the price), not as items. A video can have questions
 that chain perfectly and still fail here: every scene answered by sentences that each stand alone.
+And it is HEARD, not read: a sentence that works on a page can fail aloud. Colons and semicolons that join clauses,
+asides in dashes or brackets, "X, the Y:" explanations in passing, and clipped fragments ("Is anything all three?
+Video codecs, the compression inside video files: real-time, adaptive, and complete.") come out of a voice as
+fragments. Spoken, the same thing is: "So, is there anything that does all three? Yes, video codecs. These are the
+systems that compress video files. They work in real time, they adapt, and they keep everything."
 
 Files in this folder:
-- transcript.md: the video's scenes in order, with every subtitle (the narration says the same words). Read it FIRST,
-  from start to end, as the viewer would, before you open anything else.
+- transcript.md: the video's scenes in order, with every sentence the narrator says. Read it FIRST, from start to end,
+  as the viewer would hear it (read it aloud in your head), before you open anything else.
 - abstract.txt: the paper's title and abstract (what the paper contributes). Read it after your first pass.
 - plan.md: the question the writer meant the video to answer, and per scene the question it answers and the point it
   builds to. Read it last: judge what the transcript does, not what the plan says it does.
-- hints.md: sentences a word count found standing alone in their scene, and scene openings that start over. Most
-  are real; some are not. Rule on each.
+- hints.md: sentences a word count found standing alone in their scene, scene openings that start over, and
+  narration with written-only punctuation. Most are real; some are not. Rule on each.
 
 What to do:
 1. After your first pass through transcript.md, before reading anything else, write `retell:` — the video in 3 to 5
@@ -209,10 +258,14 @@ What to do:
    - "point": `delivered` when, at the end of the scene, the viewer has its one message (the scene's point in plan.md,
      or, if that is off, the message you would expect); `missed` when the scene ends on a loose fact, or its point is
      never said.
+   - "ear": `spoken` when a person explaining this out loud would say these sentences as they are; `written` when one
+     or more only works on a page (joints a listener cannot hear, asides, names explained in passing, verbless
+     fragments, a question cut short, abbreviations). Name each such sentence in the note.
    - "note": why, with the sentence ids (scene id.index, counted from 0) you mean.
-   - "fix": for a `jump`, a `facts` or a `missed`: one concrete rewrite direction (the question to open with, the
-     sentence that should pick up the one before and how, the stakes to say first, the running example to bring back,
-     the point to end on). Not a full rewrite. "none" otherwise.
+   - "fix": for a `jump`, a `facts`, a `missed` or a `written`: one concrete rewrite direction (the question to open
+     with, the sentence that should pick up the one before and how, the stakes to say first, the running example to
+     bring back, the point to end on; for `written`, the sentence as it would be said). Not a full rewrite. "none"
+     otherwise.
 3. `core:` landed | missed — compare your retell with the abstract's main contribution: is what this viewer would keep
    the paper's main idea? `missed` when they would keep side details, or nothing that holds together.
 4. One line per hint in hints.md: `hint <where>: agree | disagree — why`.
@@ -225,14 +278,14 @@ The report, in exactly this format:
 # Story {job}
 retell: ...
 question: ...
-| scene | for the viewer | link | shape | point | note | fix |
-|---|---|---|---|---|---|---|
-| problem | ... | start | paragraph | delivered | ... | none |
+| scene | for the viewer | link | shape | point | ear | note | fix |
+|---|---|---|---|---|---|---|---|
+| problem | ... | start | paragraph | delivered | spoken | ... | none |
 core: landed
 hint ...: agree — ...
 story: PASS
 
-The LAST line is exactly `story: PASS` (no `jump`, no `facts`, no point `missed`, core landed) or `story: FIX`.
+The LAST line is exactly `story: PASS` (no `jump`, no `facts`, no point `missed`, no `written`, core landed) or `story: FIX`.
 '''
 
 KICK = ('You are the story reader of one explainer video. Follow PROMPT.md in the current folder exactly: read only the files in this folder, '
@@ -251,7 +304,7 @@ def write_packet(P, job, script, abstract, prev_report='', changed=None, reply='
     if prev_report:
         note = ('\nThis is a later round. Your earlier report is below. The writer changed the script since then'
                 + (f' (scenes changed: {", ".join(changed)})' if changed else '') + '. Read the whole transcript again from the start:\n'
-                'a fix in one scene can break the link into the next. Give every scene a row again. Withdraw a `jump`, `facts` or `missed` only\n'
+                'a fix in one scene can break the link into the next. Give every scene a row again. Withdraw a `jump`, `facts`, `missed` or `written` only\n'
                 'if the transcript now reads differently' + (', or if the writer\'s reply below convinces you on the transcript itself' if reply else '') + '.\n\n'
                 '--- earlier report ---\n' + prev_report.strip() + '\n--- end ---\n' + (f'\n--- the writer\'s reply ---\n{reply.strip()}\n--- end ---\n' if reply else ''))
     w('PROMPT.md', PROMPT.format(job=job, round_note=note, report_file=' except REPORT.md, which holds your report and nothing else' if agent else ''))
@@ -278,24 +331,37 @@ def extract(text):
     if not m or not _rows(body): return None
     return body[:m[-1].end()].strip()
 
+def _header(text):
+    """Column names of the report's table, lower case, or None when it has no header row naming 'scene'."""
+    for line in text.splitlines():
+        cells = [c.strip().lower() for c in line.strip().strip('|').split('|')] if line.lstrip().startswith('|') else []
+        if cells and cells[0] == 'scene': return cells
+    return None
+
+# The columns of the earlier versions of the report, for a table without a header: (link, shape, note, fix), then point added
+OLD_COLUMNS = {6: ['scene', 'for the viewer', 'link', 'shape', 'note', 'fix'], 7: ['scene', 'for the viewer', 'link', 'shape', 'point', 'note', 'fix']}
+
 def judge(report, script):
-    """(verdict, problems): FIX when a scene is a jump, reads as facts, misses its point, the core idea is missed, or a
-    scene has no row; the rows decide, whatever the reader's last line says. Columns: scene, for the viewer, link, shape,
-    point, note, fix (a report of the first version, without the point column, is read too)."""
+    """(verdict, problems): FIX when a scene is a jump, reads as facts, misses its point, is written for the eye, the core
+    idea is missed, or a scene has no row; the rows decide, whatever the reader's last line says. Columns are found by
+    the table's header (scene, for the viewer, link, shape, point, ear, note, fix); reports of earlier versions, without
+    the point or the ear column, are read too."""
     ids = [s['id'] for s in script.get('scenes', [])[:-1]]
     rows = {r[0].strip('` '): r for r in _rows(report) if r}
+    head = _header(report)
     probs = []
     for sid in ids:
         r = rows.get(sid)
         if not r or len(r) < 4: probs.append(f'{sid}: no row'); continue
-        link, shape = r[2].lower(), r[3].lower()
-        point = r[4].lower() if len(r) > 6 else ''
-        fix = (r[6] if len(r) > 6 else r[5] if len(r) > 5 else '').strip()
+        cols = head if head and len(head) == len(r) else OLD_COLUMNS.get(len(r), OLD_COLUMNS[6])
+        cell = lambda name: r[cols.index(name)].strip() if name in cols and cols.index(name) < len(r) else ''
+        fix = cell('fix')
         why = f' ({fix})' if fix.lower() not in ('', 'none', '-') else ''
-        if any(b in link for b in LINKS_BAD): probs.append(f'{sid}: jump{why}')
-        bad = next((b for b in SHAPES_BAD if b in shape), None)
+        if any(b in cell('link').lower() for b in LINKS_BAD): probs.append(f'{sid}: jump{why}')
+        bad = next((b for b in SHAPES_BAD if b in cell('shape').lower()), None)
         if bad: probs.append(f'{sid}: {bad}{why}')
-        if any(b in point for b in POINTS_BAD): probs.append(f'{sid}: point missed{why}')
+        if any(b in cell('point').lower() for b in POINTS_BAD): probs.append(f'{sid}: point missed{why}')
+        if any(b in cell('ear').lower() for b in EARS_BAD): probs.append(f'{sid}: written for the eye{why}')
     core = re.findall(r'^\s*core:\s*(landed|missed)\b', report, re.I | re.M)
     if not core: probs.append('core: no core line')
     elif core[-1].lower() == 'missed': probs.append('core: missed (a viewer would not keep the paper\'s main idea)')
