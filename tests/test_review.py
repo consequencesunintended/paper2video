@@ -834,6 +834,19 @@ class Story(unittest.TestCase):
         rows = rules.warn_rows('/nonexistent', {}, scr('Most match; the rest is stored.'))
         self.assertTrue(any(r[1] == 'a.0' and 'semicolon' in r[2] and 'allow_punctuation' in r[2] for r in rows))
 
+    def test_shorthand(self):
+        """The reader's sense column sends a scene back; the hint names a second idea tacked on with ", with ..."."""
+        scr = {'scenes': STORY_SCENES}
+        rep = ('# Story j\n| scene | for the viewer | link | shape | point | ear | sense | note | fix |\n|---|---|---|---|---|---|---|---|---|\n'
+               '| a | r | start | paragraph | delivered | spoken | shorthand | a.0 | "Here\'s how most agents work today." |\ncore: landed\nstory: PASS\n')
+        self.assertEqual(story.judge(rep, scr), ('FIX', ['a: shorthand ("Here\'s how most agents work today.")']))
+        self.assertEqual(story.judge(rep.replace('| shorthand |', '| clear |'), scr), ('PASS', []))
+        one = lambda x: [k for k, _ in story.written({'lang': 'en', 'scenes': [{'id': 'a', 's': [['sub', x]]}, {'id': 'end', 's': [['x', 'x']]}]}).get('a.0', [])]
+        self.assertEqual(one('The usual agent rebuilds one prompt every turn, with the task and every step so far.'), ['tacked'])
+        self.assertEqual(one('It holds the task, plus everything they have done so far.'), [])
+        self.assertEqual(story.ear_gaps({'lang': 'en', 'story': PLAN, 'scenes': [{'id': 'a', 's': [['s', 'It runs, with the task inside.']]}, {'id': 'end', 's': []}]}), [])  # a hint, not a WARN
+        self.assertIn('sense', story.PROMPT)
+
     def test_transcript_is_what_is_heard(self):
         scr = {'title': 'T', 'scenes': [{'id': 'a', 's': [['H.264 is a codec.', 'H dot 264 is a codec.']]}, {'id': 'end', 's': [['Bye.', 'Bye.']]}]}
         t = story.transcript(scr); self.assertIn('a.0  H dot 264 is a codec.', t); self.assertNotIn('H.264', t)

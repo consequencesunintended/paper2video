@@ -37,6 +37,7 @@ MAX_ROUNDS = 3
 SHAPES_BAD = ('facts', 'lists')   # "lists": the word of the first version of the reader's report
 POINTS_BAD = ('missed',)
 EARS_BAD = ('written',)
+SENSE_BAD = ('shorthand',)
 
 # Narration is heard once, not read: punctuation that joins or nests clauses on a page ("Video codecs, the compression
 # inside video files: real-time, adaptive, and complete.") comes out of a voice as a short pause between fragments. The
@@ -46,6 +47,7 @@ WRITTEN = [
     ('semicolon', re.compile(r';'), 'a semicolon is not heard: make it two sentences, or join them with "and", "but", "so"'),
     ('aside', re.compile(r'\(|—[^—]+—|–[^–]+–| - [^-]+ - '), 'an aside in brackets or between two dashes: a listener loses the main clause. Give it its own sentence'),
     ('apposition', re.compile(r'\w, (?:the|a|an) [^,.:;?!]{3,60}[,:]'), '"X, the Y," explains a name in passing: aloud, say it as its own sentence ("These are ...", "That is ...")'),
+    ('tacked', re.compile(r', with (?:the|a|an|every|each|all|its|their|no) ', re.I), 'a ", with ..." on the end packs a second idea into the sentence: give it its own ("It holds ...", "That includes ...")'),
     ('abbreviation', re.compile(r'\b(?:e\.g|i\.e|etc|vs|cf)\b\.?|\w/\w', re.I), 'a written abbreviation or slash: say it in words ("for example", "that is", "versus", "or")'),
 ]
 LINKS_BAD = ('jump',)
@@ -156,8 +158,8 @@ def written(script):
     out = {}
     for key, _, sub, tts in sentences({'scenes': script.get('scenes', [])[:-1]}):   # not the end card
         text = tts or sub
-        found = [(kind, advice) for kind, rx, advice in WRITTEN if kind != 'apposition' and rx.search(text)]
-        if any(_apposition(text, m) for m in WRITTEN[3][1].finditer(text)): found.insert(len([f for f in found if f[0] in ('colon', 'semicolon', 'aside')]), WRITTEN_APPOSITION)
+        found = [(kind, advice) for kind, rx, advice in WRITTEN if kind not in ('apposition',) and rx.search(text)]
+        if any(_apposition(text, m) for m in dict((k, rx) for k, rx, _ in WRITTEN)['apposition'].finditer(text)): found.insert(len([f for f in found if f[0] in ('colon', 'semicolon', 'aside')]), WRITTEN_APPOSITION)
         if found: out[key] = found
     return out
 
@@ -245,6 +247,11 @@ asides in dashes or brackets, "X, the Y:" explanations in passing, and clipped f
 Video codecs, the compression inside video files: real-time, adaptive, and complete.") come out of a voice as
 fragments. Spoken, the same thing is: "So, is there anything that does all three? Yes, video codecs. These are the
 systems that compress video files. They work in real time, they adapt, and they keep everything."
+And it has to MAKE SENSE the first time it is heard, to someone who was not in the writer's head. A sentence can be
+true, short and spoken and still be shorthand: "The usual agent rebuilds one prompt every turn, with the task and every
+step so far." Which agent, rebuilds from what, and why does it matter? Said so that it makes sense: "Here's how most
+agents work today. Every time they take a step, they write one big prompt from scratch. It holds the task, plus
+everything they have done so far, and the model reads all of it again."
 
 Files in this folder:
 - transcript.md: the video's scenes in order, with every sentence the narrator says. Read it FIRST, from start to end,
@@ -280,10 +287,16 @@ What to do:
      where built-in knowledge helps at first, then is outgrown." is `written`; said, it is "So, what starts as a crutch
      for weaker models becomes a cage for frontier ones. That's the Bitter Lesson. Built-in knowledge helps at first,
      but eventually the models outgrow it." Name each such sentence in the note.
+   - "sense": `clear` when every sentence makes sense the first time it is heard, to this viewer, without the paper;
+     `shorthand` when one is compressed past that: a verb used in a special sense ("rebuilds one prompt"), a thing named
+     as if the viewer already knew it ("the usual agent"), nouns stacked into a label, a ", with ..." that packs a second
+     idea onto the end, an action given without what it is for. The test: could the viewer say back what the sentence
+     means, in their own words? Name each such sentence in the note.
    - "note": why, with the sentence ids (scene id.index, counted from 0) you mean.
-   - "fix": for a `jump`, a `facts`, a `missed` or a `written`: one concrete rewrite direction (the question to open
+   - "fix": for a `jump`, a `facts`, a `missed`, a `written` or a `shorthand`: one concrete rewrite direction (the question to open
      with, the sentence that should pick up the one before and how, the stakes to say first, the running example to
-     bring back, the point to end on; for `written`, the sentence as it would be said). Not a full rewrite. "none"
+     bring back, the point to end on; for `written`, the sentence as it would be said; for `shorthand`, the sentence
+     unpacked into what it means, as two or three plain ones if needed). Not a full rewrite. "none"
      otherwise.
 3. `core:` landed | missed — compare your retell with the abstract's main contribution: is what this viewer would keep
    the paper's main idea? `missed` when they would keep side details, or nothing that holds together.
@@ -297,14 +310,14 @@ The report, in exactly this format:
 # Story {job}
 retell: ...
 question: ...
-| scene | for the viewer | link | shape | point | ear | note | fix |
-|---|---|---|---|---|---|---|---|
-| problem | ... | start | paragraph | delivered | spoken | ... | none |
+| scene | for the viewer | link | shape | point | ear | sense | note | fix |
+|---|---|---|---|---|---|---|---|---|
+| problem | ... | start | paragraph | delivered | spoken | clear | ... | none |
 core: landed
 hint ...: agree — ...
 story: PASS
 
-The LAST line is exactly `story: PASS` (no `jump`, no `facts`, no point `missed`, no `written`, core landed) or `story: FIX`.
+The LAST line is exactly `story: PASS` (no `jump`, no `facts`, no point `missed`, no `written`, no `shorthand`, core landed) or `story: FIX`.
 '''
 
 KICK = ('You are the story reader of one explainer video. Follow PROMPT.md in the current folder exactly: read only the files in this folder, '
@@ -358,12 +371,14 @@ def _header(text):
     return None
 
 # The columns of the earlier versions of the report, for a table without a header: (link, shape, note, fix), then point added
-OLD_COLUMNS = {6: ['scene', 'for the viewer', 'link', 'shape', 'note', 'fix'], 7: ['scene', 'for the viewer', 'link', 'shape', 'point', 'note', 'fix']}
+OLD_COLUMNS = {6: ['scene', 'for the viewer', 'link', 'shape', 'note', 'fix'], 7: ['scene', 'for the viewer', 'link', 'shape', 'point', 'note', 'fix'],
+               8: ['scene', 'for the viewer', 'link', 'shape', 'point', 'ear', 'note', 'fix'],
+               9: ['scene', 'for the viewer', 'link', 'shape', 'point', 'ear', 'sense', 'note', 'fix']}
 
 def judge(report, script):
     """(verdict, problems): FIX when a scene is a jump, reads as facts, misses its point, is written for the eye, the core
     idea is missed, or a scene has no row; the rows decide, whatever the reader's last line says. Columns are found by
-    the table's header (scene, for the viewer, link, shape, point, ear, note, fix); reports of earlier versions, without
+    the table's header (scene, for the viewer, link, shape, point, ear, sense, note, fix); reports of earlier versions, without
     the point or the ear column, are read too."""
     ids = [s['id'] for s in script.get('scenes', [])[:-1]]
     rows = {r[0].strip('` '): r for r in _rows(report) if r}
@@ -381,6 +396,7 @@ def judge(report, script):
         if bad: probs.append(f'{sid}: {bad}{why}')
         if any(b in cell('point').lower() for b in POINTS_BAD): probs.append(f'{sid}: point missed{why}')
         if any(b in cell('ear').lower() for b in EARS_BAD): probs.append(f'{sid}: written for the eye{why}')
+        if any(b in cell('sense').lower() for b in SENSE_BAD): probs.append(f'{sid}: shorthand{why}')
     core = re.findall(r'^\s*core:\s*(landed|missed)\b', report, re.I | re.M)
     if not core: probs.append('core: no core line')
     elif core[-1].lower() == 'missed': probs.append('core: missed (a viewer would not keep the paper\'s main idea)')

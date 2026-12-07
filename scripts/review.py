@@ -656,6 +656,9 @@ def story_fix_note(J, used):
             '- a `written`: say it the way you would out loud. Joints you can hear ("which is", "so", "because") instead of colons and\n'
             '  semicolons; a name and its explanation as two sentences ("... video codecs. These are the systems that compress video.");\n'
             '  whole questions ("is there anything that does all three?"), not fragments. Change the narration and the subtitle together.\n'
+            '- a `shorthand`: say what the sentence means, for someone who was not in your head. Name the thing before what it does\n'
+            '  ("Here\'s how most agents work today."), say a special verb plainly ("write one big prompt from scratch"), and give a\n'
+            '  second idea its own sentence instead of a ", with ..." on the end. Two or three plain sentences beat one packed one.\n'
             '- `core: missed`: the scenes that carry the paper\'s main idea get the time; side details get less.\n'
             '- The facts stay as the paper has them: a new sentence is a new claim (claims.json "used_in"), checked like the rest.\n'
             f'Then `p2v check` again, and run `p2v story` again. A finding you think is wrong: say why in {J}/STORY_reply.md, then run it again.')

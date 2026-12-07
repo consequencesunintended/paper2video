@@ -147,6 +147,35 @@ Narration and subtitle are two texts (`[subtitle, narration]`). The subtitle may
 written ("H.264", "CodecMem"); the narration spells them the way the voice should say them ("H dot 264", "Codec
 Mem"). Both are written for the ear: the subtitle is the narration as text, not a shorter written version of it.
 
+## Say what it means
+
+Spoken is not enough: a sentence also has to make sense the first time it is heard, to someone who was never in your
+head. After reading the paper, its words feel ordinary, and a sentence that is perfectly clear to you can be shorthand
+to the viewer.
+
+Before (true, short, no colon, and still hard to follow):
+
+> The usual agent rebuilds one prompt every turn, with the task and every step so far.
+
+After:
+
+> Here's how most agents work today. Every time they take a step, they write one big prompt from scratch. It holds the
+> task, plus everything they have done so far, and the model reads all of it again.
+
+What changed:
+
+- **Name the thing before what it does.** "The usual agent" assumes the viewer already pictures one; "Here's how most
+  agents work today" sets it up.
+- **Say a special verb plainly.** "Rebuilds one prompt" is the paper's shorthand; "write one big prompt from scratch"
+  is what happens.
+- **One idea per sentence.** ", with the task and every step so far" packs a second idea onto the end; it gets its own
+  sentence ("It holds ...").
+- **Say what it is for, or what it costs.** "and the model reads all of it again" is why the viewer should care, and
+  it sets up the next step of the paragraph.
+
+The test: could the viewer say back what the sentence means, in their own words? If not, unpack it into two or three
+plain sentences, and let a detail go to the screen to keep the length.
+
 ## Follows, or jumps
 
 **A scene follows** when the viewer knows, as it begins, why it comes next. **It jumps** when it starts over, or only
@@ -180,8 +209,8 @@ screen; they are not a reason to go on. The first sentence of a scene carries th
   more item ("It also ...", "Another ...", "Next, ...") stands alone too. The hint names the sentences.
 - `jump`: a scene whose first sentence shares nothing with the end of the scene before and gives no reason to go on.
 - `written`: narration with punctuation a listener cannot hear: a colon or semicolon joining clauses, an aside in
-  brackets or between two dashes, a name explained in passing ("X, the Y,"), "e.g.", "i.e.", "vs." or a slash. The
-  hint names the sentences and what it found.
+  brackets or between two dashes, a name explained in passing ("X, the Y,"), a second idea tacked on with ", with
+  ...", "e.g.", "i.e.", "vs." or a slash. The hint names the sentences and what it found.
 
 A hint is a question: a sentence can open on a fresh word and still follow. The story reader rules on each.
 
@@ -211,10 +240,12 @@ One row per scene:
 | shape | paragraph / facts | does each sentence need the one before and take it a step further, or could they be bullet points? |
 | point | delivered / missed | at the end of the scene, does the viewer have its one message? |
 | ear | spoken / written | would someone explaining this out loud say these sentences as they are? |
+| sense | clear / shorthand | does every sentence make sense the first time it is heard, without the paper? |
 
-plus a note with the sentence ids, and for a `jump`, a `facts`, a `missed` or a `written` one concrete direction to fix
-it (for `written`, the sentence as it would be said). `p2v story` reads the rows: any `jump`, any `facts`, any point
-`missed`, any `written`, a `core: missed`, or a scene without a row is `story: FIX`, whatever the reader's last line says.
+plus a note with the sentence ids, and for a `jump`, a `facts`, a `missed`, a `written` or a `shorthand` one concrete
+direction to fix it (for `written`, the sentence as it would be said; for `shorthand`, what it means in plain
+sentences). `p2v story` reads the rows: any `jump`, any `facts`, any point `missed`, any `written`, any `shorthand`, a
+`core: missed`, or a scene without a row is `story: FIX`, whatever the reader's last line says.
 
 On FIX: rewrite what it lists (a scene marked `facts`: draft it again as one paragraph toward its point, then split),
 run `p2v check` again (a new sentence is a new claim like any other), and run `p2v story` again. The next round goes to
