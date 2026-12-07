@@ -7,8 +7,8 @@
 #   p2v check <job>           mechanical claims check (must end FAIL 0, WARN 0)
 #   p2v status <job>          which step the job is at, and the next command
 #   p2v story <job> [--again] the story read, after the script and claims check clean: a reader who gets only the subtitles
-#                             in order says per scene whether it follows from the one before and whether it explains or
-#                             lists (exit 5 says how to spawn it) -> <job>/STORY.md; exit 0 = PASS, 1 = rewrite what it lists
+#                             in order says per scene whether it follows from the one before, is one paragraph or a run of
+#                             facts, and lands its point (exit 5 says how to spawn it) -> <job>/STORY.md; exit 0 = PASS, 1 = rewrite what it lists
 #   p2v verify <job>          verification by a fresh subagent: writes <job>/build/VERIFY_brief.md and says whom to hand it to
 #                             (exit 5); exit 0 once <job>/VERIFY.md is PASS for the files as they are now
 #   p2v review <job> [--again]  second review by another model, after verification: a subagent (exit 5 says how to spawn

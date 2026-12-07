@@ -725,11 +725,12 @@ class Readers(unittest.TestCase):
 import story  # noqa: E402
 
 STORY_SCENES = [
-    {'id': 'a', 'q': 'How accurate is the method?', 's': [['Accuracy reaches 60.9 on ImageNet validation with the base model.', 'Accuracy reaches 60.9 on ImageNet validation with the base model.']]},
+    {'id': 'a', 'q': 'How accurate is the method?', 'point': 'It is accurate.', 's': [['Accuracy reaches 60.9 on ImageNet validation with the base model.', 'Accuracy reaches 60.9 on ImageNet validation with the base model.']]},
     {'id': 'end', 's': [['Thanks for watching.', 'Thanks for watching.']]}]
 PLAN = {'question': 'How well does the method work?', 'answer': 'It reaches 60.9 on ImageNet validation with the base model.'}
-STORY_PASS = '# Story j\nretell: it is accurate.\nquestion: how accurate?\n| scene | for the viewer | link | shape | note | fix |\n|---|---|---|---|---|---|\n| a | the result | start | explains | a.0 | none |\ncore: landed\nstory: PASS\n'
-STORY_LIST = STORY_PASS.replace('| explains |', '| lists |').replace('a.0 | none', 'a.0 | open on why accuracy matters')
+STORY_PASS = ('# Story j\nretell: it is accurate.\nquestion: how accurate?\n| scene | for the viewer | link | shape | point | note | fix |\n|---|---|---|---|---|---|---|\n'
+              '| a | the result | start | paragraph | delivered | a.0 | none |\ncore: landed\nstory: PASS\n')
+STORY_LIST = STORY_PASS.replace('| paragraph |', '| facts |').replace('a.0 | none', 'a.0 | open on why accuracy matters')
 
 
 class Story(unittest.TestCase):
@@ -748,7 +749,7 @@ class Story(unittest.TestCase):
         return {'P2V_STORY': f'cmd:{f}', 'P2V_REVIEWER': 'off'}
 
     def test_plan_gaps(self):
-        sc = lambda *qs: [{'id': f's{i}', 'q': q, 's': [['x', 'x']]} for i, q in enumerate(qs)] + [{'id': 'end', 's': [['x', 'x']]}]
+        sc = lambda *qs: [{'id': f's{i}', 'q': q, 'point': 'It works.', 's': [['x', 'x']]} for i, q in enumerate(qs)] + [{'id': 'end', 's': [['x', 'x']]}]
         self.assertEqual(story.plan_gaps({'scenes': sc('')}), [])                                   # a job made before the story step
         self.assertEqual(story.plan_gaps({'story': PLAN, 'scenes': sc('Why?', 'How?')}), [])
         whats = lambda scr: ' '.join(w for _, w in story.plan_gaps(scr))
@@ -756,6 +757,9 @@ class Story(unittest.TestCase):
         self.assertIn('not a question', whats({'story': {'question': 'It works.', 'answer': 'x'}, 'scenes': sc('Why?')}))
         self.assertIn('has no "q"', whats({'story': PLAN, 'scenes': sc('Why?', '')}))
         self.assertIn('same as scene s0', whats({'story': PLAN, 'scenes': sc('Why does it work?', 'Why  does it work?')}))
+        nopoint = sc('Why?'); del nopoint[0]['point']
+        self.assertIn('no "point"', whats({'story': PLAN, 'scenes': nopoint}))
+        nopoint[0]['point'] = 'Does it?'; self.assertIn('is a question', whats({'story': PLAN, 'scenes': nopoint}))
         t = json.load(open(os.path.join(ROOT, 'templates', 'job', 'script.json')))
         self.assertIn('placeholder', whats(t))                                                         # the template itself is not a plan
 
@@ -766,13 +770,38 @@ class Story(unittest.TestCase):
                                         {'id': 'c', 's': [['So the cats need a model too.', 'x'], ['That is why the boxes matter, because cats move.', 'x'], ['But they are fast.', 'x']]},
                                         {'id': 'end', 's': [['Bye.', 'x']]}]}
         got = [(w, k) for w, k, _ in story.hints(scr)]
-        self.assertEqual(got, [('a', 'list'), ('b', 'jump')])
+        self.assertEqual(got, [('a', 'facts'), ('b', 'jump')])
+        self.assertIn('a.2 (only adds one more)', story.hints(scr)[0][2])
         self.assertEqual(story.hints({**scr, 'lang': 'ko'}), [])
+
+    def test_paragraph_or_facts(self):
+        """A scene of sentences that each stand alone is flagged; the same facts told as one paragraph are not."""
+        facts = ['Boxes range from 32 to 256 pixels, each shrunk to the same thumbnail, so every box costs one token.',
+                 'So a big box cheaply covers revealed background; a small box keeps fine detail.',
+                 'The codec greedily adds the box that removes the most error, skipping regions already predicted well.',
+                 'The next window is predicted from this rebuilt frame, so later windows fix earlier misses.']
+        told = ['Every box the codec keeps is something the model will have to read later, so the trick is to make each one count.',
+                'Whatever its size, a box is shrunk to the same thumbnail, so it costs exactly one token.',
+                "That's what makes size useful: one big box, up to 256 pixels, covers the whole strip of field the pan revealed, while a small one, down to 32, spends its token on the ball.",
+                'So choosing is simple: keep adding whichever box removes the most error, and skip what was already predicted well.',
+                "And it doesn't need to be perfect: the next window is predicted from this patched frame, so anything missed now gets another chance."]
+        video = ['But cheap is no use if the video falls apart. Three versions of a model, trained on 15-second clips, differ only in history.',
+                 'With codec memory, subjects stay more consistent over time than with dense attention, which is what memory is for.',
+                 'It also beats its no-codec twin on temporal and visual quality in every 5-second segment.',
+                 'And the memory survives speed-ups: distilled to a 4-step generator, it has the best VBench total among compared distilled models.']
+        scr = lambda ss: {'lang': 'en', 'title': 'Fast and Adaptive Visual Memory', 'scenes': [
+            {'id': 'select', 'q': 'How does it decide which boxes to keep, and how big they are?', 's': [[x, x] for x in ss]}, {'id': 'end', 's': [['Bye.', 'x']]}]}
+        self.assertEqual(story.alone(scr(facts)), {'select': [('select.2', False)]})
+        self.assertEqual(story.alone(scr(told)), {})
+        self.assertEqual([k for k, _ in story.alone(scr(video))['select']], ['select.1', 'select.2', 'select.3'])
 
     def test_judge(self):
         scr = {'scenes': STORY_SCENES}
         self.assertEqual(story.judge(STORY_PASS, scr), ('PASS', []))
-        v, probs = story.judge(STORY_LIST, scr); self.assertEqual(v, 'FIX'); self.assertIn('a: lists (open on why accuracy matters)', probs)   # the rows decide, not the last line
+        v, probs = story.judge(STORY_LIST, scr); self.assertEqual(v, 'FIX'); self.assertIn('a: facts (open on why accuracy matters)', probs)   # the rows decide, not the last line
+        self.assertIn('a: point missed', story.judge(STORY_PASS.replace('| delivered |', '| missed |'), scr)[1])
+        old = '# Story j\n| scene | for the viewer | link | shape | note | fix |\n|---|---|---|---|---|---|\n| a | r | start | lists | n | merge |\ncore: landed\nstory: PASS\n'
+        self.assertEqual(story.judge(old, scr)[1], ['a: lists (merge)'])   # a report of the first version (no point column)
         self.assertEqual(story.judge(STORY_PASS.replace('landed', 'missed'), scr)[0], 'FIX')
         self.assertIn('a: no row', story.judge(STORY_PASS.replace('| a |', '| b |'), scr)[1])
         self.assertIsNone(story.extract('no report here'))
@@ -806,7 +835,7 @@ class Story(unittest.TestCase):
             J = self.job(d)
             code, out = run(d, 'story', 'j', env=self.tool(d, 'I could not read it.\n')); self.assertEqual(code, 3, out)
             code, out = run(d, 'story', 'j', env=self.tool(d, STORY_LIST.replace('story: PASS', 'story: PASS'))); self.assertEqual(code, 1, out)
-            self.assertIn('a: lists', out); self.assertIn('Rewrite what', out)
+            self.assertIn('a: facts', out); self.assertIn('Rewrite what', out)
             text = open(os.path.join(J, 'STORY.md')).read(); self.assertTrue(text.rstrip().endswith('story: FIX')); self.assertIn("the reader's own last line said PASS", text)
             code, out = run(d, 'story', 'j', env=self.tool(d, STORY_PASS)); self.assertEqual(code, 1); self.assertIn('Rewrite what', out)   # nothing changed: no new round
             # the writer rewrites the scene: the script changes, a new round reads it with the earlier report

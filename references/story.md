@@ -1,55 +1,100 @@
 # The story of a video
 
 Every check before this one judges a sentence against the paper. A script can pass all of them and still sound like
-bullet points read aloud: each scene a new heading, each sentence one more fact, and nothing that says why the viewer
-should care about the next one. Viewers called such videos "disjointed": they came away with a list of parts and no idea
-how they fit. This page is how to write a story instead, and what the story reader (`p2v story`) looks for.
+bullet points read aloud. The questions between scenes can chain perfectly ("why is memory a problem?", "why not just
+drop old frames?", "how does it decide which boxes to keep?") and each one still be answered by three or four sentences
+that each stand alone: true, sourced, maybe joined by a "so", and still a list. Viewers called such videos "disjointed"
+and "fact, fact, fact": they came away with items, not an understanding. This page is how to tell the paper instead,
+and what the story reader (`p2v story`) looks for.
 
 ## The plan comes before the script
 
-A video answers **one question**, the one a viewer would ask about the paper ("How can one network replace four that
-each re-read the same video?"), and its **answer** is one sentence the viewer can repeat after watching. Both go in
-`script.json`:
+A video answers **one question**, the one a viewer would ask about the paper ("How can a video model remember a whole
+minute of video without paying for every frame?"), and its **answer** is one sentence the viewer can repeat after
+watching. Both go in `script.json`:
 
 ```json
-"story": { "question": "How can one model replace the four networks a self-driving car runs on the same video?",
-           "answer": "It shares one backbone across all four tasks and makes attention cheap enough for long multi-camera video." }
+"story": { "question": "How can a video model remember a whole minute of video without paying for every frame?",
+           "answer": "Like a video codec, it predicts each new frame from motion and stores real pixels only where that prediction fails." }
 ```
 
-Every scene but the end card answers **the question the viewer has as it starts**, and that question is the one the
-scene before left open. Write it as `"q"` on the scene:
+Every scene but the end card has two more fields:
 
-| scene | q (what the viewer is wondering) | the scene answers, and leaves |
-|---|---|---|
-| problem | Why would anyone want one model for all of this? | four networks re-read the same video → *so what goes in?* |
-| input | What does the one model see? | six cameras, short windows, each frame with its own time → *that is a lot of tokens: how is it affordable?* |
-| attention | How can it look at all of that without the cost exploding? | split attention by camera and by time → *now the model knows what it sees; where are the cameras?* |
+- `"q"`: **the question the viewer has as the scene starts**, the one the scene before left open.
+- `"point"`: **the one message the scene builds to**, its answer to `q`, in one sentence. Decide it before the
+  sentences: every sentence of the scene is a step toward it, and a sentence that is not is a detail for the screen.
 
-`BRIEF.md` section 3 is where the chain is written first, before a single sentence. If the "leaves" column of a scene
-does not lead to the "q" of the next one, the order is wrong or a scene is missing, and that is far cheaper to fix in
-the table than in a recorded video.
+```json
+{ "id": "select", "q": "How does it decide which boxes to keep, and how big they are?",
+  "point": "Because every box costs one token whatever its size, the codec can spend big boxes on plain background and small ones on detail, and simply keep whichever removes the most error.",
+  "s": [ ... ] }
+```
 
-`p2v check` WARNs when the plan is missing, still the template's placeholder, not a question, or when two scenes answer
-the same question (that is one scene, or one of them has no job).
+And, when the paper allows one, a **running example**: one concrete case set up early (a camera panning across a field
+while a ball bounces; a cyclist who disappears behind a truck) that the mechanism scenes keep coming back to. A
+mechanism is easiest to follow as something that happens to a thing the viewer already pictures.
 
-## Explains, or lists
+`BRIEF.md` section 3 is where the chain is written first, before a single sentence. If what a scene leaves open does
+not lead to the `q` of the next one, the order is wrong or a scene is missing, and that is far cheaper to fix in the
+table than in a recorded video.
 
-**A scene explains** when its sentences build one idea, each one following from the one before, with the reason said.
-**A scene lists** when its sentences are points side by side: a tour of parts, or a string of facts and numbers with
-nothing tying them together. The test: could the sentences be read in another order without anyone noticing? Then it
-is a list.
+`p2v check` WARNs when the plan is missing, still the template's placeholder, when a `q` is not a question or a
+`point` is one, or when two scenes answer the same question (that is one scene, or one of them has no job).
 
-Before (a list: three facts, any order):
-> Occupancy fills the space around the car with small blocks. The model uses a bird's-eye-view map. Beyond 50 meters,
-> accuracy drops sharply.
+## Write each scene as a paragraph, then split it
 
-After (one idea, each sentence because of the one before):
-> The detector finds cars, but not the curb or a fallen branch, so the model also fills the space around the car with
-> small blocks. Done naively, that is millions of cells, so it works on a flat map seen from above and only expands it
-> into height at the end. The price: beyond 50 meters, the blocks get coarse and accuracy drops sharply.
+Write the narration of a scene as **one paragraph** first, the way you would explain it to a colleague, and only then
+split it into subtitle sentences. The limits of a sentence (at most 2 numbers, 28 words, the condition of every result)
+apply to the split, not to the draft. A scene written sentence by sentence against those limits comes out as items.
 
-What changed: the scene opens on the question the last one left (what about everything that is not a car?), and each
-sentence carries a "so" or a "but" from the one before. No fact was added: the reason was already in the paper.
+A paragraph that teaches has a shape. Its first sentence picks up the question (often with the stakes: why it matters,
+what goes wrong without it). Each next sentence **needs the one before** and takes it one step further: the move, what
+it buys, the price. The last sentence lands the point. The test: read the sentences as a bulleted list. If nothing is
+lost, they were facts; if the list stops making sense, they were a paragraph.
+
+Before (each sentence stands alone; the ball and the field of the scene before are gone):
+
+> Boxes range from 32 to 256 pixels, each shrunk to the same thumbnail, so every box costs one token.
+> So a big box cheaply covers revealed background; a small box keeps fine detail.
+> The codec greedily adds the box that removes the most error, skipping regions already predicted well.
+> The next window is predicted from this rebuilt frame, so later windows fix earlier misses.
+
+After (the same facts, as one paragraph toward the point):
+
+> Every box the codec keeps is something the model will have to read later, so the trick is to make each one count.
+> Whatever its size, a box is shrunk to the same thumbnail, so it costs exactly one token.
+> That's what makes size useful: one big box, up to 256 pixels, covers the whole strip of field the pan revealed, while
+> a small one, down to 32, spends its token on the ball, where the detail is.
+> So choosing is simple: keep adding whichever box removes the most error, and skip what was already predicted well.
+> And it doesn't need to be perfect: the next window is predicted from this patched frame, so anything missed now gets
+> another chance.
+
+Before (a result scene as four findings):
+
+> But cheap is no use if the video falls apart. Three versions of a 14-billion-parameter model, trained on 15-second
+> clips, differ only in history.
+> With codec memory, subjects stay more consistent over time than with dense attention, which is what memory is for.
+> It also beats its no-codec twin on temporal and visual quality in every 5-second segment, though it follows the text
+> prompt least well of the three.
+> And the memory survives speed-ups: distilled to a 4-step generator, it has the best VBench total among compared
+> distilled models.
+
+After (stakes, the test, what it showed, the price, the bonus):
+
+> Cheap memory is worthless if the video drifts: the person you saw at the start should still be the same person later.
+> To test only the memory, the authors trained three copies of one 14-billion-parameter generator on 15-second clips,
+> identical except for how they keep the past.
+> The copy with codec memory kept its subjects the most consistent, more than even the one that keeps everything, and
+> that's exactly what a memory is for.
+> It also beats its twin without the codec on smoothness and visual quality in every 5-second segment.
+> The price shows up elsewhere: it follows the text prompt least well of the three.
+> And the memory survives being sped up: distilled to a 4-step generator, it scores the best VBench total among the
+> distilled models compared.
+
+What changed, in both: no fact was added and none dropped (the framing words, "the person you saw at the start", are
+checked against the paper like every other sentence). The first sentence says why the scene matters; every later one
+opens on what was just said ("That's what makes size useful", "So choosing is simple", "The price shows up elsewhere")
+or carries it on; the running example comes back; numbers arrive as the payoff of a step, not as the content.
 
 ## Follows, or jumps
 
@@ -62,16 +107,29 @@ screen; they are not a reason to go on. The first sentence of a scene carries th
 - or the end of the scene before sets it up: "... and now the model knows where every pixel is. What it does not know
   yet is which of them belong to an object."
 
-## Make the viewer want the next scene
+## Make the viewer want the next step
 
 - **Problem before solution.** A mechanism is the answer to a difficulty: say the difficulty first ("attending to every
   patch costs the square of the token count"), then the mechanism resolves it.
-- **Results answer the question of the video.** The results scene says what the numbers mean for the question from the
+- **Results answer the question of the video.** A results scene says what the numbers mean for the question from the
   start, not only which bar is taller.
 - **The end closes the question.** The last content scene comes back to the story's question and gives the answer in
   the words of `story.answer`; limits say where that answer stops holding.
-- **Cut what serves no question.** A fact that does not help answer any scene's `q` is a detail: leave it on screen or
-  out. The time goes to the scenes that carry the paper's main idea.
+- **Cut what serves no point.** A fact that is not a step toward any scene's `point` is a detail: leave it on screen
+  or out. Fewer topics is allowed, not required: a scene can keep its topic and still be told as a paragraph.
+
+## Hints from `p2v check`
+
+`p2v check` lists two kinds of hint (never counted; English scripts only; also in the "Story hints" section of
+`build/VERIFY_auto.md`):
+
+- `facts`: sentences after the first of a scene that **stand alone**. A sentence holds on to the one before when it
+  opens on it ("That ...", "So ...", "But ...", "The price ...", "To test ...") or picks up a word of it that is not just
+  the scene's topic (every item of a list about boxes says "box"; that does not tie them). A sentence that only adds one
+  more item ("It also ...", "Another ...", "Next, ...") stands alone too. The hint names the sentences.
+- `jump`: a scene whose first sentence shares nothing with the end of the scene before and gives no reason to go on.
+
+A hint is a question: a sentence can open on a fresh word and still follow. The story reader rules on each.
 
 ## The story reader
 
@@ -81,25 +139,34 @@ fix while it is only text. The reader is a fresh subagent (or a command-line too
 - `transcript.md`: the scene titles and subtitles in order, nothing else. It reads this first, as a viewer, and writes
   down how it would retell the video before it reads anything else.
 - `abstract.txt`: to judge whether what a viewer keeps is the paper's main idea (`core: landed | missed`).
-- `plan.md`: the questions the writer meant each scene to answer. It reads this last: it judges what the transcript
-  does, not what the plan says it does.
-- `hints.md`: scenes that a word count flagged as list-like or as a jump (`scripts/story.py`; also in the "Story hints"
-  section of `build/VERIFY_auto.md`). It rules on each.
+- `plan.md`: the question and the point the writer meant each scene to have. It reads this last: it judges what the
+  transcript does, not what the plan says it does.
+- `hints.md`: the hints above. It rules on each.
 
 It does not get the paper or the claims, and it does not check facts: the verifier and the second reviewer do that.
 
-One row per scene: `link` (start / follows / jump), `shape` (explains / lists), a note with the sentence ids, and for
-a `jump` or a `lists` one concrete direction to fix it. `p2v story` reads the rows: any `jump`, any `lists`, a
-`core: missed`, or a scene without a row is `story: FIX`, whatever the reader's last line says.
+One row per scene:
 
-On FIX: rewrite what it lists, run `p2v check` again (a new sentence is a new claim like any other), and run
-`p2v story` again. The next round goes to a fresh reader with the earlier report, and it reads the whole transcript
-again from the start (a fix in one scene can break the link into the next). A finding you think is wrong: say why in
-`STORY_reply.md` and run it again; the reader judges the reply on the transcript. At most 3 rounds, then BLOCKED.
+| column | values | what it asks |
+|---|---|---|
+| link | start / follows / jump | does the viewer know why this scene comes next? |
+| shape | paragraph / facts | does each sentence need the one before and take it a step further, or could they be bullet points? |
+| point | delivered / missed | at the end of the scene, does the viewer have its one message? |
+
+plus a note with the sentence ids, and for a `jump`, a `facts` or a `missed` one concrete direction to fix it.
+`p2v story` reads the rows: any `jump`, any `facts`, any point `missed`, a `core: missed`, or a scene without a row is
+`story: FIX`, whatever the reader's last line says.
+
+On FIX: rewrite what it lists (a scene marked `facts`: draft it again as one paragraph toward its point, then split),
+run `p2v check` again (a new sentence is a new claim like any other), and run `p2v story` again. The next round goes to
+a fresh reader with the earlier report, and it reads the whole transcript again from the start (a fix in one scene can
+break the link into the next). A finding you think is wrong: say why in `STORY_reply.md` and run it again; the reader
+judges the reply on the transcript. At most 3 rounds, then BLOCKED.
 
 The verdict is recorded in `STORY.md` with the script it judged (`inputs:` names the plan and every subtitle). Any later
 change to a subtitle or to the plan, a fact fix after verification included, makes it stale: `p2v verify` and
-`p2v render` wait until the story read passes again. Scene code and claims are not part of it, so a fix to a drawing
-does not send the job back.
+`p2v render` wait until the story read passes again. A fact fix keeps the paragraph: it corrects the sentence in place,
+with its "so" and "but". Scene code and claims are not part of the story read, so a fix to a drawing does not send the
+job back.
 
 Jobs whose `script.json` has no `"story"` were made before this step and are not held to it.

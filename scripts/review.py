@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verification and second review of a full video, as commands that stop where a reader has to act.
 
-    p2v story <job> [--again]      the story read: a reader who hears the script once judges whether it explains or lists -> STORY.md
+    p2v story <job> [--again]      the story read: a reader who hears the script once judges whether each scene is one paragraph or a run of facts -> STORY.md
     p2v verify <job>               write build/VERIFY_brief.md; exit 0 once VERIFY.md passes for the files as they are
     p2v review <job> [--again]     second review by another model: build the packet, run the reviewer, file REVIEW.md
     p2v models [role=spec ...]     show or set who reads (roles: story, verifier, reviewer, writer)
@@ -10,8 +10,8 @@
 
 The writer of a video does not grade it. Three readers do, one after the other:
   story     before the narration is recorded: a reader who gets only the subtitles in order (and the abstract), like a
-            viewer hearing the video once, says per scene whether it follows from the one before and whether it explains
-            or lists (scripts/story.py, references/story.md) -> STORY.md. Jobs whose script.json has a "story" plan.
+            viewer hearing the video once, says per scene whether it follows from the one before, whether it is one paragraph or
+            reads as facts, and whether it lands its point (scripts/story.py, references/story.md) -> STORY.md. Jobs whose script.json has a "story" plan.
   verifier  a fresh subagent of the session. It follows build/VERIFY_brief.md (all five layers of
             references/verification.md, every claim next to the sentences that use it, and the rows R-.... of sentences
             it has to rule on) and writes VERIFY.md.
@@ -636,8 +636,10 @@ def story_fix_note(J, used):
             'with the reader\'s fix column as the direction (references/story.md has before/after examples):\n'
             '- a `jump`: open the scene on the question the scene before left (and write that question in its "q"), or end the scene before\n'
             '  on what it leaves open. Moving a scene is a fix too.\n'
-            '- a `lists`: one idea per scene, each sentence following from the one before; say the "because" and the "so". Facts that do\n'
-            '  not serve the scene\'s question go to the screen or out.\n'
+            '- a `facts`: write the scene as one paragraph that builds to its "point", then split it into subtitles. Each sentence picks up\n'
+            '  what the one before said and takes it one step further (stakes, the move, what it buys, the price); bring back the\n'
+            '  running example. Facts that do not serve the point go to the screen or out.\n'
+            '- a point `missed`: end the scene on its point, said plainly, not on a loose fact.\n'
             '- `core: missed`: the scenes that carry the paper\'s main idea get the time; side details get less.\n'
             '- The facts stay as the paper has them: a new sentence is a new claim (claims.json "used_in"), checked like the rest.\n'
             f'Then `p2v check` again, and run `p2v story` again. A finding you think is wrong: say why in {J}/STORY_reply.md, then run it again.')
@@ -673,7 +675,7 @@ def cmd_story(args):
     if agent and os.path.isfile(os.path.join(P, 'REPORT.md')) and read(os.path.join(P, 'inputs')).strip() == st['digest']:
         report = story.extract(read(os.path.join(P, 'REPORT.md')))
         if not report:
-            print(f'{P}/REPORT.md is not in the required format (a "# Story {job}" heading, a table with a row per scene, a core: line and a last line\n'
+            print(f'{P}/REPORT.md is not in the required format (a "# Story {job}" heading, a table with a row per scene (link, shape, point), a core: line and a last line\n'
                   '`story: PASS|FIX`). Send it back to the same reader to rewrite, then run this again.'); return 5
     else:
         shutil.rmtree(P, ignore_errors=True)

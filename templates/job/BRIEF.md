@@ -25,7 +25,9 @@ The question the video answers (one, as a viewer would ask it):
 Its answer (one sentence a viewer can repeat after watching):
 
 Each scene answers the question the scene before left open, and leaves the next one. Write the chain before the script.
-| # | scene id | the viewer is wondering (q) | this scene answers, because ... | which leaves the question |
+The point is the one message the scene's paragraph builds to; write it before the sentences.
+Running example (one concrete case the mechanism scenes keep coming back to, if the paper has one):
+| # | scene id | the viewer is wondering (q) | point: the one message it builds to | which leaves the question |
 |---|---|---|---|---|
 
 ## 3b. Outline (follows the paper's own logic)

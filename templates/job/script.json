@@ -8,6 +8,6 @@
  "terms": {},
  "story": { "question": "The one question the whole video answers, as a viewer would ask it?", "answer": "Its answer, in one sentence a viewer can repeat after watching." },
  "scenes": [
-  { "id": "title", "label": "", "q": "The question the viewer has as this scene starts, and that it answers?", "s": [["Subtitle text shown on screen.", "Text sent to TTS (spell out acronyms; numbers as digits or words both work and are checked)."]] }
+  { "id": "title", "label": "", "q": "The question the viewer has as this scene starts, and that it answers?", "point": "The one message this scene builds to: its answer to q, in one sentence.", "s": [["Subtitle text shown on screen.", "Text sent to TTS (spell out acronyms; numbers as digits or words both work and are checked)."]] }
  ]
 }
