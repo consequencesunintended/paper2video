@@ -31,13 +31,14 @@ def _starter():
     """The placeholder texts of the job template, which a plan has to replace."""
     try: t = json.load(open(TEMPLATE, encoding='utf-8'))
     except (OSError, ValueError): return set()
-    return ({str(v).strip() for v in (t.get('story') or {}).values()} | {str(s.get(f, '')).strip() for s in t.get('scenes', []) for f in ('q', 'point')}) - {''}
+    return ({str(v).strip() for v in (t.get('story') or {}).values()} | {str(s.get(f, '')).strip() for s in t.get('scenes', []) for f in ('q', 'point', 'hard', 'teach')}) - {''}
 
 MAX_ROUNDS = 3
 SHAPES_BAD = ('facts', 'lists')   # "lists": the word of the first version of the reader's report
 POINTS_BAD = ('missed',)
 EARS_BAD = ('written',)
 SENSE_BAD = ('shorthand',)
+TEACH_BAD = ('reported',)
 
 # Narration is heard once, not read: punctuation that joins or nests clauses on a page ("Video codecs, the compression
 # inside video files: real-time, adaptive, and complete.") comes out of a voice as a short pause between fragments. The
@@ -116,6 +117,15 @@ def plan_gaps(script):
         elif not pt: out.append((s.get('id', '?'), 'scene has no "point": the one message its paragraph builds to, its answer to "q" in one sentence. '
                                                      'Decide it before the sentences: every sentence of the scene is a step toward it'))
         elif is_question(pt): out.append((s.get('id', '?'), f'"point" ("{pt[:80]}") is a question: it is the answer the scene gives, as a statement'))
+        if str(s.get('id', '')).startswith('title'): continue   # the title card teaches nothing yet
+        hard, teach = str(s.get('hard', '')).strip(), str(s.get('teach', '')).strip()
+        if hard in starter and hard: out.append((s.get('id', '?'), '"hard" still holds the template\'s placeholder text: write what this viewer would find new, hard or get wrong here'))
+        elif not hard: out.append((s.get('id', '?'), 'scene has no "hard": what in it is new, hard or counterintuitive for a viewer who knows basic ML but not this subfield '
+                                                     '(what they would get wrong, or where the paper\'s own explanation is dense). The scene is built around making that click'))
+        if teach in starter and teach: out.append((s.get('id', '?'), '"teach" still holds the template\'s placeholder text: write how the scene makes the hard part click'))
+        elif not teach: out.append((s.get('id', '?'), 'scene has no "teach": how it makes "hard" click (an analogy, a toy case worked through, the naive way first and why it fails, '
+                                                       'what you would expect against what happens). Restating the paper is not a way to teach'))
+        elif hard and ' '.join(teach.lower().split()) == ' '.join(hard.lower().split()): out.append((s.get('id', '?'), '"teach" repeats "hard": say how the scene makes it click'))
     return out
 
 
@@ -211,7 +221,9 @@ def hints(script):
 
 def digest(script):
     """What the story reader judged: the plan and every sentence (subtitle and narration), in order (not the claims, not the scene code)."""
-    doc = {'story': script.get('story'), 'scenes': [[s.get('id'), s.get('label', ''), s.get('q', ''), s.get('point', ''), [x[:2] for x in s.get('s', [])]] for s in script.get('scenes', [])]}
+    # "hard" and "teach" only where a scene has them, so a job judged before they existed keeps its digest
+    doc = {'story': script.get('story'), 'scenes': [[s.get('id'), s.get('label', ''), s.get('q', ''), s.get('point', ''), [x[:2] for x in s.get('s', [])]]
+                                                    + [s[f] for f in ('hard', 'teach') if f in s] for s in script.get('scenes', [])]}
     return hashlib.sha256(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
 
 
@@ -228,13 +240,22 @@ def transcript(script):
 def plan(script):
     st = script.get('story') or {}
     out = ['# What the writer meant the story to be', '', f'question the video answers: {st.get("question", "")}', f'its answer: {st.get("answer", "")}', '',
-           '| scene | the question the writer says this scene answers | the point the writer says it builds to |', '|---|---|---|']
-    out += [f'| {s["id"]} | {" ".join(str(s.get("q", "-")).split())} | {" ".join(str(s.get("point", "-")).split())} |' for s in script.get('scenes', [])[:-1]]
+           '| scene | the question the writer says this scene answers | the point the writer says it builds to | what the writer thinks is hard here | how the writer means to make it click |',
+           '|---|---|---|---|---|']
+    one = lambda x: ' '.join(str(x).split()) or '-'
+    out += [f'| {s["id"]} | {one(s.get("q", ""))} | {one(s.get("point", ""))} | {one(s.get("hard", ""))} | {one(s.get("teach", ""))} |' for s in script.get('scenes', [])[:-1]]
     return '\n'.join(out) + '\n'
 
 PROMPT = '''You are the story reader of ONE explainer video about an arXiv paper ({job}), before its narration is recorded.
 Other readers check every fact against the paper. You do not: you judge whether the video, heard once from start to
 end, TELLS the paper as a story that teaches, or reads out facts one after another.
+
+TEACHING is the bar, not reporting. A video that picks sentences out of the paper and says them in order, however
+clearly, leaves the viewer with what the paper says, not with why it works. A scene that teaches knows which part of
+it is hard for this viewer (new, counterintuitive, or easy to get wrong) and spends its time making that part click:
+an analogy from everyday life ("think of each box as a parcel with flat-rate shipping"), a toy case worked through
+with small numbers, the naive way first and why it fails, or what you would expect against what actually happens. The
+easy parts get a sentence; the hard part gets the scene.
 
 The viewer: knows basic ML, not this subfield, watches once without pausing, and keeps only what the video made them
 care about. Each scene should answer a question the viewer already has (because the scene before raised it), and
@@ -287,16 +308,23 @@ What to do:
      where built-in knowledge helps at first, then is outgrown." is `written`; said, it is "So, what starts as a crutch
      for weaker models becomes a cage for frontier ones. That's the Bitter Lesson. Built-in knowledge helps at first,
      but eventually the models outgrow it." Name each such sentence in the note.
+   - "teach": `taught` when the scene finds the part that is hard for this viewer and makes it click (an analogy, a toy
+     case, the naive way and why it fails, expectation against outcome), so the viewer could explain WHY, not only
+     WHAT; `reported` when it says what the paper says, in order, at the same depth everywhere, and the hard part goes
+     by as one more sentence. Also `reported`: an analogy that is decoration (said, then dropped, explaining nothing)
+     or that gets the mechanism wrong on the point it is used for. Title-card scenes are `taught` when they set up the
+     question; results and limits scenes are `taught` when they say what the numbers mean for the question.
    - "sense": `clear` when every sentence makes sense the first time it is heard, to this viewer, without the paper;
      `shorthand` when one is compressed past that: a verb used in a special sense ("rebuilds one prompt"), a thing named
      as if the viewer already knew it ("the usual agent"), nouns stacked into a label, a ", with ..." that packs a second
      idea onto the end, an action given without what it is for. The test: could the viewer say back what the sentence
      means, in their own words? Name each such sentence in the note.
    - "note": why, with the sentence ids (scene id.index, counted from 0) you mean.
-   - "fix": for a `jump`, a `facts`, a `missed`, a `written` or a `shorthand`: one concrete rewrite direction (the question to open
+   - "fix": for a `jump`, a `facts`, a `missed`, a `written`, a `reported` or a `shorthand`: one concrete rewrite direction (the question to open
      with, the sentence that should pick up the one before and how, the stakes to say first, the running example to
      bring back, the point to end on; for `written`, the sentence as it would be said; for `shorthand`, the sentence
-     unpacked into what it means, as two or three plain ones if needed). Not a full rewrite. "none"
+     unpacked into what it means, as two or three plain ones if needed; for `reported`, the part that is hard for this
+     viewer and one way to make it click: an analogy, a toy case, or the naive way first). Not a full rewrite. "none"
      otherwise.
 3. `core:` landed | missed — compare your retell with the abstract's main contribution: is what this viewer would keep
    the paper's main idea? `missed` when they would keep side details, or nothing that holds together.
@@ -310,14 +338,14 @@ The report, in exactly this format:
 # Story {job}
 retell: ...
 question: ...
-| scene | for the viewer | link | shape | point | ear | sense | note | fix |
-|---|---|---|---|---|---|---|---|---|
-| problem | ... | start | paragraph | delivered | spoken | clear | ... | none |
+| scene | for the viewer | link | shape | point | teach | ear | sense | note | fix |
+|---|---|---|---|---|---|---|---|---|---|
+| problem | ... | start | paragraph | delivered | taught | spoken | clear | ... | none |
 core: landed
 hint ...: agree — ...
 story: PASS
 
-The LAST line is exactly `story: PASS` (no `jump`, no `facts`, no point `missed`, no `written`, no `shorthand`, core landed) or `story: FIX`.
+The LAST line is exactly `story: PASS` (no `jump`, no `facts`, no point `missed`, no `reported`, no `written`, no `shorthand`, core landed) or `story: FIX`.
 '''
 
 KICK = ('You are the story reader of one explainer video. Follow PROMPT.md in the current folder exactly: read only the files in this folder, '
@@ -373,12 +401,13 @@ def _header(text):
 # The columns of the earlier versions of the report, for a table without a header: (link, shape, note, fix), then point added
 OLD_COLUMNS = {6: ['scene', 'for the viewer', 'link', 'shape', 'note', 'fix'], 7: ['scene', 'for the viewer', 'link', 'shape', 'point', 'note', 'fix'],
                8: ['scene', 'for the viewer', 'link', 'shape', 'point', 'ear', 'note', 'fix'],
-               9: ['scene', 'for the viewer', 'link', 'shape', 'point', 'ear', 'sense', 'note', 'fix']}
+               9: ['scene', 'for the viewer', 'link', 'shape', 'point', 'ear', 'sense', 'note', 'fix'],
+               10: ['scene', 'for the viewer', 'link', 'shape', 'point', 'teach', 'ear', 'sense', 'note', 'fix']}
 
 def judge(report, script):
     """(verdict, problems): FIX when a scene is a jump, reads as facts, misses its point, is written for the eye, the core
     idea is missed, or a scene has no row; the rows decide, whatever the reader's last line says. Columns are found by
-    the table's header (scene, for the viewer, link, shape, point, ear, sense, note, fix); reports of earlier versions, without
+    the table's header (scene, for the viewer, link, shape, point, teach, ear, sense, note, fix); reports of earlier versions, without
     the point or the ear column, are read too."""
     ids = [s['id'] for s in script.get('scenes', [])[:-1]]
     rows = {r[0].strip('` '): r for r in _rows(report) if r}
@@ -397,6 +426,7 @@ def judge(report, script):
         if any(b in cell('point').lower() for b in POINTS_BAD): probs.append(f'{sid}: point missed{why}')
         if any(b in cell('ear').lower() for b in EARS_BAD): probs.append(f'{sid}: written for the eye{why}')
         if any(b in cell('sense').lower() for b in SENSE_BAD): probs.append(f'{sid}: shorthand{why}')
+        if any(b in cell('teach').lower() for b in TEACH_BAD): probs.append(f'{sid}: reported, not taught{why}')
     core = re.findall(r'^\s*core:\s*(landed|missed)\b', report, re.I | re.M)
     if not core: probs.append('core: no core line')
     elif core[-1].lower() == 'missed': probs.append('core: missed (a viewer would not keep the paper\'s main idea)')

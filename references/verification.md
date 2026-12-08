@@ -118,6 +118,11 @@ Verdict per claim: `ok` / `missing-qualifier` / `misleading` / `wrong`.
 - The headline claims in the abstract are represented; nothing important is contradicted later in the paper.
 - Limitations section is reflected. If a design choice hurt a metric (an ablation got worse), the video does not hide it.
 - No claim the paper does not make ("real-time", "state of the art" without qualifier, "first ever").
+- Analogies and toy cases ("Think of each box as a parcel with flat-rate shipping") match the paper's mechanism on the
+  point they are used for. One that would teach the viewer something the paper contradicts (the parcel costs more when
+  it is bigger, the toy case gets a result the method would not) is `wrong`, like any sentence. Where it breaks in a
+  way a viewer might carry away, the video says so. A toy case with numbers that are not the paper's is tagged as an
+  illustration on screen.
 - The row `viewer`: someone who knows basic ML but not this subfield, hearing each sentence once. Terms used before
   anyone says what they are (also the ones without capitals, which the check cannot find), sentences that carry too
   much, results that do not say what is compared with what or which way is better. `unclear` when one of these stands

@@ -734,7 +734,7 @@ class Readers(unittest.TestCase):
 import story  # noqa: E402
 
 STORY_SCENES = [
-    {'id': 'a', 'q': 'How accurate is the method?', 'point': 'It is accurate.', 's': [['Accuracy reaches 60.9 on ImageNet validation with the base model.', 'Accuracy reaches 60.9 on ImageNet validation with the base model.']]},
+    {'id': 'a', 'q': 'How accurate is the method?', 'point': 'It is accurate.', 'hard': 'What 60.9 means.', 'teach': 'Against a guess.', 's': [['Accuracy reaches 60.9 on ImageNet validation with the base model.', 'Accuracy reaches 60.9 on ImageNet validation with the base model.']]},
     {'id': 'end', 's': [['Thanks for watching.', 'Thanks for watching.']]}]
 PLAN = {'question': 'How well does the method work?', 'answer': 'It reaches 60.9 on ImageNet validation with the base model.'}
 STORY_PASS = ('# Story j\nretell: it is accurate.\nquestion: how accurate?\n| scene | for the viewer | link | shape | point | note | fix |\n|---|---|---|---|---|---|---|\n'
@@ -758,7 +758,7 @@ class Story(unittest.TestCase):
         return {'P2V_STORY': f'cmd:{f}', 'P2V_REVIEWER': 'off'}
 
     def test_plan_gaps(self):
-        sc = lambda *qs: [{'id': f's{i}', 'q': q, 'point': 'It works.', 's': [['x', 'x']]} for i, q in enumerate(qs)] + [{'id': 'end', 's': [['x', 'x']]}]
+        sc = lambda *qs: [{'id': f's{i}', 'q': q, 'point': 'It works.', 'hard': 'h', 'teach': 't', 's': [['x', 'x']]} for i, q in enumerate(qs)] + [{'id': 'end', 's': [['x', 'x']]}]
         self.assertEqual(story.plan_gaps({'scenes': sc('')}), [])                                   # a job made before the story step
         self.assertEqual(story.plan_gaps({'story': PLAN, 'scenes': sc('Why?', 'How?')}), [])
         whats = lambda scr: ' '.join(w for _, w in story.plan_gaps(scr))
@@ -846,6 +846,31 @@ class Story(unittest.TestCase):
         self.assertEqual(one('It holds the task, plus everything they have done so far.'), [])
         self.assertEqual(story.ear_gaps({'lang': 'en', 'story': PLAN, 'scenes': [{'id': 'a', 's': [['s', 'It runs, with the task inside.']]}, {'id': 'end', 's': []}]}), [])  # a hint, not a WARN
         self.assertIn('sense', story.PROMPT)
+
+    def test_teaching_plan(self):
+        """Every scene but the title card and the end card says what is hard in it and how it will click; the reader's
+        teach column sends a reported scene back."""
+        sc = lambda **kw: [{'id': 'title', 'q': 'Why?', 'point': 'It works.', 's': [['x', 'x']]},
+                           dict({'id': 'select', 'q': 'How?', 'point': 'It works.', 's': [['x', 'x']]}, **kw), {'id': 'end', 's': [['x', 'x']]}]
+        whats = lambda scr: [(w, t) for w, t in story.plan_gaps(scr)]
+        gaps = whats({'story': PLAN, 'scenes': sc()})
+        self.assertEqual([w for w, _ in gaps], ['select', 'select'])                       # the title card is not asked
+        self.assertIn('no "hard"', gaps[0][1]); self.assertIn('no "teach"', gaps[1][1])
+        ok = sc(hard='Size does not change the cost.', teach='A parcel with flat-rate shipping.')
+        self.assertEqual(whats({'story': PLAN, 'scenes': ok}), [])
+        self.assertIn('repeats', whats({'story': PLAN, 'scenes': sc(hard='Size is free.', teach='size is  free.')})[0][1])
+        t = json.load(open(os.path.join(ROOT, 'templates', 'job', 'script.json')))
+        placeholder = sc(hard=t['scenes'][0]['hard'], teach=t['scenes'][0]['teach'])
+        self.assertTrue(all('placeholder' in w for _, w in whats({'story': PLAN, 'scenes': placeholder})))
+        old = {'story': PLAN, 'scenes': sc()}; d = story.digest(old)
+        self.assertEqual(story.digest(json.loads(json.dumps(old))), d)                    # a job without the fields keeps its digest
+        self.assertNotEqual(story.digest({'story': PLAN, 'scenes': ok}), d)
+        self.assertIn('flat-rate', story.plan({'story': PLAN, 'scenes': ok}))
+        scr = {'scenes': STORY_SCENES}
+        rep = ('# Story j\n| scene | for the viewer | link | shape | point | teach | ear | sense | note | fix |\n|---|---|---|---|---|---|---|---|---|---|\n'
+               '| a | r | start | paragraph | delivered | reported | spoken | clear | a.1 | an analogy for the cost |\ncore: landed\nstory: PASS\n')
+        self.assertEqual(story.judge(rep, scr), ('FIX', ['a: reported, not taught (an analogy for the cost)']))
+        self.assertEqual(story.judge(rep.replace('| reported |', '| taught |'), scr), ('PASS', []))
 
     def test_transcript_is_what_is_heard(self):
         scr = {'title': 'T', 'scenes': [{'id': 'a', 's': [['H.264 is a codec.', 'H dot 264 is a codec.']]}, {'id': 'end', 's': [['Bye.', 'Bye.']]}]}

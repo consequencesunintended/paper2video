@@ -3,6 +3,13 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.2.0
+- Teach it, don't report it: each scene (but the title and end card) names what in it is hard for the viewer
+  (`"hard"`) and how it will click (`"teach"`: an analogy, a toy case, the naive way first). `p2v check` WARNs when
+  either is missing; BRIEF.md section 3a lists the hard parts before the outline.
+- The story reader has a `teach` column (`taught` / `reported`) and sends back scenes that only say what the paper says.
+- The verifier checks analogies against the paper's mechanism.
+
 ## 1.1.0
 - Say what it means: the story reader has a `sense` column (`clear` / `shorthand`) and sends back sentences a viewer
   could not make sense of on first hearing ("The usual agent rebuilds one prompt every turn, with the task and every

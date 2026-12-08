@@ -24,8 +24,15 @@ Every scene but the end card has two more fields:
 - `"point"`: **the one message the scene builds to**, its answer to `q`, in one sentence. Decide it before the
   sentences: every sentence of the scene is a step toward it, and a sentence that is not is a detail for the screen.
 
+and, except on the title card, two for teaching it (next section):
+
+- `"hard"`: **what in the scene is new, hard or counterintuitive** for this viewer, or what they would get wrong.
+- `"teach"`: **how the scene makes that click**: an analogy, a toy case, the naive way first, expectation against outcome.
+
 ```json
 { "id": "select", "q": "How does it decide which boxes to keep, and how big they are?",
+  "hard": "Size does not change the cost: a big box costs as much as a small one, which a viewer would not guess.",
+  "teach": "A parcel with flat-rate shipping: ship the big boring stuff in big boxes, save small ones for detail.",
   "point": "Because every box costs one token whatever its size, the codec can spend big boxes on plain background and small ones on detail, and simply keep whichever removes the most error.",
   "s": [ ... ] }
 ```
@@ -40,6 +47,58 @@ table than in a recorded video.
 
 `p2v check` WARNs when the plan is missing, still the template's placeholder, when a `q` is not a question or a
 `point` is one, or when two scenes answer the same question (that is one scene, or one of them has no job).
+
+## Teach the hard part, don't report the paper
+
+A script that picks sentences out of the paper and says them in order, however clearly, leaves the viewer with what the
+paper says. A video that teaches leaves them knowing why it works. The difference is a decision made before the script:
+**which part of each scene is hard for this viewer, and how it will click.**
+
+Find the hard parts first (`BRIEF.md` section 3a, then each scene's `"hard"` and `"teach"` in `script.json`):
+
+- **What is new.** The idea the paper contributes is, by definition, something the viewer has not met.
+- **What is counterintuitive.** Where the viewer's guess is wrong ("surely bigger boxes cost more?").
+- **What is easy to get wrong.** The distinction a newcomer would blur (training time against test time, a cost per
+  step against a cost per run).
+- **Where the paper is shortest.** Papers are written for reviewers who already know the field: the step they explain
+  in one line, because it is obvious to an expert, is often the step a newcomer is lost at.
+
+Then pick how it clicks:
+
+- **An everyday analogy** that matches the mechanism on the point you use it for. Say it is one ("Think of it as ...",
+  "It's like ..."), use it, and come back to it; an analogy said once and dropped is decoration. If it breaks somewhere
+  a viewer might carry it, say where ("Unlike a real parcel, ...").
+- **A toy case worked through**: three tokens instead of a thousand, a 4x4 grid, one robot and one bowl, small
+  numbers the viewer can follow in their head (tagged as an illustration on screen when they are not the paper's).
+- **The naive way first, and why it fails.** The method is the answer to a difficulty; let the viewer feel the
+  difficulty before they hear the answer.
+- **Expectation against outcome.** Ask what they would guess, then show what happens.
+
+The easy parts get a sentence. The hard part gets the scene.
+
+Before (reported: true, in order, every step at the same depth):
+
+> The codec predicts each frame from motion and stores boxes only where the prediction fails.
+> Each box costs one token whatever its size, from 32 to 256 pixels.
+> Big boxes cover background cheaply, and small boxes keep fine detail.
+
+After (hard: why size does not change the cost, and why that is the trick; teach: a flat-rate parcel):
+
+> Here's the part that makes it cheap. Think of every box as a parcel with flat-rate shipping.
+> Whatever you put in it, it costs the same, one token.
+> So you'd ship the big, boring stuff in the biggest box you have, like the whole strip of field the camera just
+> revealed.
+> And you'd save the small boxes for the few places where detail matters, like the ball.
+> That's the whole trick. The model pays for how many boxes it keeps, never for how much they cover.
+
+The facts are the same (one token per box, whatever its size). What changed is that the scene knows which of them is
+surprising, and spends its time there.
+
+An analogy is checked like any sentence: the verifier reads it against the paper's mechanism (`references/error-types.md`,
+type 4), and one that gets the mechanism wrong on the point it is used for is an error, not a simplification.
+
+`p2v check` WARNs when a scene (other than the title card and the end card) has no `"hard"` or no `"teach"`. The story
+reader judges whether the transcript actually teaches it (`teach: taught | reported`).
 
 ## Write each scene as a paragraph, then split it
 
@@ -239,12 +298,13 @@ One row per scene:
 | link | start / follows / jump | does the viewer know why this scene comes next? |
 | shape | paragraph / facts | does each sentence need the one before and take it a step further, or could they be bullet points? |
 | point | delivered / missed | at the end of the scene, does the viewer have its one message? |
+| teach | taught / reported | does the scene find the part that is hard for this viewer and make it click, or say what the paper says, in order? |
 | ear | spoken / written | would someone explaining this out loud say these sentences as they are? |
 | sense | clear / shorthand | does every sentence make sense the first time it is heard, without the paper? |
 
-plus a note with the sentence ids, and for a `jump`, a `facts`, a `missed`, a `written` or a `shorthand` one concrete
+plus a note with the sentence ids, and for a `jump`, a `facts`, a `missed`, a `reported`, a `written` or a `shorthand` one concrete
 direction to fix it (for `written`, the sentence as it would be said; for `shorthand`, what it means in plain
-sentences). `p2v story` reads the rows: any `jump`, any `facts`, any point `missed`, any `written`, any `shorthand`, a
+sentences). `p2v story` reads the rows: any `jump`, any `facts`, any point `missed`, any `reported`, any `written`, any `shorthand`, a
 `core: missed`, or a scene without a row is `story: FIX`, whatever the reader's last line says.
 
 On FIX: rewrite what it lists (a scene marked `facts`: draft it again as one paragraph toward its point, then split),

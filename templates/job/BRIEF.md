@@ -30,6 +30,13 @@ Running example (one concrete case the mechanism scenes keep coming back to, if 
 | # | scene id | the viewer is wondering (q) | point: the one message it builds to | which leaves the question |
 |---|---|---|---|---|
 
+## 3a. What is hard here (→ each scene's "hard" and "teach")
+Before the outline: the 3 to 5 things in this paper that this viewer would find new, hard or counterintuitive, or would
+get wrong, and for each how it will click. The paper explains to reviewers; the video explains to a newcomer, so the
+hard parts are often where the paper is shortest. Each gets the scene built around it; the easy parts get a sentence.
+| the hard part | why it is hard (what the viewer expects or gets wrong) | how it clicks (analogy / toy case / naive way first / expectation vs outcome) | where the analogy breaks | scene |
+|---|---|---|---|---|
+
 ## 3b. Outline (follows the paper's own logic)
 | # | scene id | point | evidence (claim ids) |
 |---|---|---|---|
