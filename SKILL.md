@@ -36,6 +36,7 @@ Run the whole pipeline below with these defaults:
 | Default | Value | User can override with |
 |---|---|---|
 | How far | the whole pipeline, to the MP4 | "script only" (also "script-only", `--script-only`): steps 1 to 5b, then stop (see **Script only**) |
+| Narration | written by you, spoken by the TTS voice | "audio <file or URL>" (also `p2v run <link> --audio <file or URL>`): a recording about the paper (a podcast) is the narration, and the video is made around it (see **Audio mode**) |
 | Length | 4-5 min, 10-14 scenes | "3 min" |
 | Language / voice | **English**, Kokoro `af_heart` | `ko` / `Korean` / `한국어` → Korean (Supertonic 3 voice `F1`); another voice id (Kokoro `am_michael`..., Supertonic `F1`-`F5`, `M1`-`M5`) |
 | Story read | step 5b: a **fresh-context reader** gets only the narration in order and the abstract, like a viewer, and says per scene whether it follows from the one before, whether it is one paragraph toward its point or a run of stand-alone facts, whether the point lands, whether it teaches the hard part or only reports the paper, whether it is written to be heard, and whether each sentence makes sense on first hearing (`references/story.md`) | "story reader codex", "no story read" → `p2v models story=...` (`off` to skip) |
@@ -72,7 +73,33 @@ rewritten for it · the `retell:` line of the last round · paths of `script.jso
 `build/story/r<N>/transcript.md` · wall-clock time. A later `/paper2video <id>` without the override carries the same job
 on from step 6 (`p2v status <id>` says so); it does not write the script again.
 
-## Final report (always, at the end)
+## Audio mode
+When the overrides say "audio <file or URL>": the narration is that recording (a podcast or a talk about the paper). Its
+words are fixed, so the video is built around them: you choose the scenes and draw them, and the screen carries what
+the voice leaves out or gets wrong. Steps, in place of 2 to 7 of the pipeline:
+
+1. `p2v fetch <id>` as usual, then `${CLAUDE_SKILL_DIR}/p2v audio <id> <file or URL>` (skip it when `p2v run --audio`
+   already did: `<jobs>/<id>/audio/transcript.md` exists). It transcribes the recording with a time for every word
+   and splits it into sentences `s0`, `s1`, ... in `audio/transcript.md`, and marks script.json `"audio"`.
+2. Read `paper.txt` fully, then the whole transcript. BRIEF.md as usual, with the story being the one the recording
+   tells: its question and answer, and section 3a, what is hard for this viewer. Here the pictures teach it: for each
+   hard part, the analogy, toy case or before/after the scene **draws** while the voice talks about it.
+3. script.json scenes: split the transcript where its topic turns (10 to 30 sentences a scene is normal for a podcast;
+   a scene is one idea, as always). Each scene: `id`, `label`, `q`, `point`, `hard`, `teach` and `"span": ["s<first>",
+   "s<last>"]`; spans in order, every sentence once. First a title card and last an end card, both without a span
+   (shown in silence before and after the recording). Then `${CLAUDE_SKILL_DIR}/p2v align <id>`: it fills each scene's
+   `s` with its sentences (`[subtitle, what was said]`) and writes `build/narration.wav` and `build/timing.json`. You
+   may edit a subtitle (fillers, a spelled-out number) but never what was said; align keeps your subtitles.
+4. claims.json for what the recording says, as usual: every number said is covered, conditions and glosses too. What
+   the voice leaves out (a condition, what a term means) goes **on screen** in that scene. What it gets wrong (a
+   number, a name, a claim the paper does not make) is an erratum: script.json `"audio": {"errata": {"scene.k": "said
+   X; the paper has Y (Table 2)"}}`, the subtitle says Y, and the scene shows Y. Errata are listed in the final report.
+5. `p2v check` to FAIL 0, WARN 0. Sentence length, numbers per sentence, the video's length and the wording checks do
+   not apply (the words are not yours); there is no story read (`p2v story` says so). `p2v tts` refuses to run.
+6. From step 6 of the pipeline on, as usual: scenes, preview, verify, review, render. Re-run `p2v align` after any
+   change to the spans. The video is as long as the recording, so a long podcast means a long render.
+
+
 Per step: done / failed + output path · STORY.md verdict, rounds and what was rewritten for it · VERIFY.md verdict and open items · REVIEW.md verdict, who reviewed (the `reviewer:` line),
 what was changed because of it and every MINOR item left as it is · video path in the videos folder + length ·
 new templates added · wall-clock time · anything the user should look at first.

@@ -118,6 +118,10 @@ Verdict per claim: `ok` / `missing-qualifier` / `misleading` / `wrong`.
 - The headline claims in the abstract are represented; nothing important is contradicted later in the paper.
 - Limitations section is reflected. If a design choice hurt a metric (an ablation got worse), the video does not hide it.
 - No claim the paper does not make ("real-time", "state of the art" without qualifier, "first ever").
+- Audio mode (script.json `"audio"`): the narration is a recording and cannot be changed. Read it against the paper
+  like any narration. A wrong number, name or claim that is said is `wrong` unless it is in `"audio.errata"` with the
+  paper's value in the subtitle and on screen in that scene; a condition or gloss the voice leaves out has to be on
+  screen. Judge each erratum against `paper.txt`.
 - Analogies and toy cases ("Think of each box as a parcel with flat-rate shipping") match the paper's mechanism on the
   point they are used for. One that would teach the viewer something the paper contradicts (the parcel costs more when
   it is bigger, the toy case gets a result the method would not) is `wrong`, like any sentence. Where it breaks in a

@@ -995,5 +995,98 @@ class Story(unittest.TestCase):
             self.assertIn('ok  5 check', out); self.assertIn('--  5b story', out); self.assertIn('next: p2v story j', out)
 
 
+
+import audio, review, wave as _wave  # noqa: E402
+
+
+def fake_words(text_by_sentence, gap=0.5, wpm=0.3):
+    """Word timings for sentences said one after another: each word 0.3 s, a pause of `gap` between sentences."""
+    out, t = [], 0.2
+    for sent in text_by_sentence:
+        for w in sent.split():
+            out.append({'word': ' ' + w, 'start': round(t, 3), 'end': round(t + wpm - 0.05, 3)}); t += wpm
+        t += gap
+    return out, t
+
+
+class Audio(unittest.TestCase):
+    SAID = ['Here is how most agents work today.', 'Every step they write one big prompt from scratch.',
+            'It reaches 60.9 on ImageNet validation with the base model.', 'So the cost grows with every step.']
+
+    def job(self, d):
+        J = make_job(d, 'j', [{'id': 'title', 's': [['T', 'T']]}, {'id': 'end', 's': [['Bye.', 'Bye.']]}], [CLAIM])
+        doc = json.load(open(os.path.join(J, 'script.json'))); doc['story'] = PLAN
+        json.dump(doc, open(os.path.join(J, 'script.json'), 'w'))
+        words, length = fake_words(self.SAID)
+        wf = os.path.join(d, 'words.json'); json.dump({'segments': [{'words': words}]}, open(wf, 'w'))
+        src = os.path.join(d, 'pod.wav')
+        with _wave.open(src, 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b'\x01\x00' * 2 * int(length * 8000))
+        return J, src, wf, length
+
+    def spans(self, J, scenes):
+        doc = json.load(open(os.path.join(J, 'script.json'))); doc['scenes'] = scenes
+        json.dump(doc, open(os.path.join(J, 'script.json'), 'w'))
+
+    def test_sentences(self):
+        ws = [{'w': w, 'start': i, 'end': i + .5} for i, w in enumerate('Hello there. Dr. Smith said it works! And then'.split())]
+        self.assertEqual([' '.join(w['w'] for w in ws[a:b + 1]) for a, b in audio.split_sentences(ws)],
+                         ['Hello there.', 'Dr. Smith said it works!', 'And then'])
+        long = [{'w': w, 'start': i, 'end': i + .5} for i, w in enumerate(('one two three four five six seven, eight nine ten eleven twelve thirteen fourteen fifteen sixteen.').split())]
+        parts = [' '.join(w['w'] for w in long[a:b + 1]) for a, b in audio.split_sentences(long, max_words=10)]
+        self.assertEqual(parts[0], 'one two three four five six seven,')                     # split at the comma
+        two = [{'w': 'Yes.', 'start': 0, 'end': .4, 'speaker': 'A'}, {'w': 'No', 'start': .5, 'end': .8, 'speaker': 'B'}, {'w': 'way.', 'start': .9, 'end': 1.2, 'speaker': 'B'}]
+        self.assertEqual(len(audio.split_sentences(two)), 2)
+        self.assertEqual(audio.clean('um so the the model, uh, works'), 'So the model, works')
+
+    def test_import_and_align(self):
+        with tempfile.TemporaryDirectory() as d:
+            J, src, wf, length = self.job(d)
+            sents = audio.import_audio(J, src, words_file=wf)
+            self.assertEqual([s['id'] for s in sents], ['s0', 's1', 's2', 's3'])
+            self.assertIn('s2', open(os.path.join(J, 'audio', 'transcript.md')).read())
+            doc = json.load(open(os.path.join(J, 'script.json'))); self.assertEqual(doc['audio']['source'], 'audio/source.wav')
+            self.assertEqual(doc['story'], PLAN)                                              # the rest of the script is kept
+            self.spans(J, [{'id': 'title', 's': [['T', 'T']]},
+                           {'id': 'how', 'span': ['s0', 's1'], 's': [['How agents work today.', 'Here is how most agents work today.']]},
+                           {'id': 'cost', 'span': [2, 3]}, {'id': 'end', 's': []}])
+            tl = audio.align(J)
+            self.assertEqual([t['id'] for t in tl], ['title', 'how', 'cost', 'end'])
+            for a, b in zip(tl, tl[1:]): self.assertAlmostEqual(a['start'] + a['dur'], b['start'], places=2)   # no gaps
+            self.assertEqual(tl[0]['dur'], audio.TITLE_HOLD); self.assertEqual(tl[-1]['dur'], audio.END_HOLD)
+            s2 = audio.read_json(os.path.join(J, 'audio', 'sentences.json'))[2]
+            self.assertAlmostEqual(tl[2]['start'] + tl[2]['sents'][0]['start'], audio.TITLE_HOLD + s2['start'], places=2)   # the word time, after the title
+            doc = json.load(open(os.path.join(J, 'script.json')))
+            self.assertEqual(doc['scenes'][1]['s'][0][0], 'How agents work today.')            # an edited subtitle is kept
+            self.assertEqual(doc['scenes'][1]['s'][1][1], self.SAID[1])                          # what was said fills the rest
+            self.assertEqual(doc['scenes'][0]['s'], [])                                          # the title card is silent
+            with _wave.open(os.path.join(J, 'build', 'narration.wav')) as w: secs = w.getnframes() / w.getframerate()
+            self.assertAlmostEqual(secs, tl[-1]['start'] + tl[-1]['dur'], places=2)            # audio as long as the video
+            self.spans(J, [{'id': 'title'}, {'id': 'how', 'span': ['s0', 's0']}, {'id': 'cost', 'span': ['s2', 's3']}, {'id': 'end'}])
+            with self.assertRaises(SystemExit) as e: audio.align(J)
+            self.assertIn('s1 to s1 are in no scene', str(e.exception))
+            self.spans(J, [{'id': 'how', 'span': ['s0', 's1']}, {'id': 'gap'}, {'id': 'cost', 'span': ['s2', 's3']}, {'id': 'end'}])
+            with self.assertRaises(SystemExit) as e: audio.align(J)
+            self.assertIn('inside the recording', str(e.exception))
+
+    def test_checks_in_audio_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            J, src, wf, length = self.job(d)
+            audio.import_audio(J, src, words_file=wf)
+            self.spans(J, [{'id': 'title', 'q': 'Why?', 'point': 'It works.'},
+                           {'id': 'how', 'q': 'How?', 'point': 'It works.', 'hard': 'h', 'teach': 't', 'span': ['s0', 's3']}, {'id': 'end'}])
+            audio.align(J)
+            script = json.load(open(os.path.join(J, 'script.json')))
+            self.assertTrue(story.is_audio(script)); self.assertFalse(story.needs_read(script))
+            self.assertIsNone(review.story_block('j', J, script))                                 # no story read for a recording
+            script['scenes'][1]['s'][0][1] = 'It is great: really, really great; truly (very) great e.g. now and ' + 'word ' * 30
+            self.assertEqual(story.ear_gaps(script), [])
+            rows = rules.warn_rows(J, {'schema': rules.SCHEMA, 'claims': []}, script)
+            self.assertFalse([r for r in rows if 'words of narration' in r[2] or r[1] == 'length'])   # fixed words: no load or length WARN
+            script['audio']['errata'] = {'how.9': 'x'}
+            self.assertTrue(any(r[1] == 'how.9' for r in rules.audio_gaps(script)))
+            r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'tts.py'), 'j'], env=dict(os.environ, P2V_JOBS=d), capture_output=True, text=True)
+            self.assertIn('audio mode', r.stderr)                                                 # tts will not replace the recording
+
 if __name__ == '__main__':
     unittest.main(verbosity=1, warnings='ignore')

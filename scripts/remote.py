@@ -18,7 +18,7 @@ import json, os, re, secrets, subprocess, sys, threading, time, urllib.request, 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STEPS = ('doctor', 'fetch', 'check', 'status', 'tts', 'preview', 'render', 'story', 'verify', 'review')
+STEPS = ('doctor', 'fetch', 'check', 'status', 'tts', 'align', 'preview', 'render', 'story', 'verify', 'review')
 FLAGS = {'--again', '--keep-frames', '--allow-stale', '--strict', '--gpu', '--workers', '--gpu-device', '--engine', '--voice', '--speed'}
 # what `p2v fetch` takes: an arXiv id or link (new style, or old style such as hep-th/9901001)
 PAPER = re.compile(r'(https?://(www\.)?arxiv\.org/(abs|pdf)/)?([0-9]{4}\.[0-9]{4,5}|[a-z-]+(\.[A-Z]{2})?/[0-9]{7})(v[0-9]+)?(\.pdf)?')

@@ -61,6 +61,7 @@ In any Claude Code session:
 /paper2video 2610.35607 3 min, voice am_michael
 /paper2video 2610.35607 한국어
 /paper2video 2610.35607 script only            # stop after the story read: script.json, claims.json, STORY.md, no video
+/paper2video 2610.35607 audio ~/podcast.mp3     # audio mode: animate a recording about the paper (a file or a link)
 /paper2video short 2610.35607 --plan           # 2-3 candidate angles for a vertical short of a finished job
 /paper2video short 2610.35607 fast-guidance    # build one of them
 ```

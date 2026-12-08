@@ -3,6 +3,16 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.3.0
+- Audio mode: a recording about the paper (a podcast) is the narration, and the video is made around it.
+  `/paper2video <link> audio <file or URL>` or `p2v run <link> --audio <file or URL>`.
+  - `p2v audio <job> <file or URL>` transcribes it with word times (faster-whisper, installed on first use; or
+    `--words` from any tool) into sentences `s0`, `s1`, ... in `audio/transcript.md`.
+  - Scenes name the sentences they cover (`"span"`); `p2v align <job>` fills them in and writes `narration.wav` and
+    `timing.json` from the word times. `p2v tts` refuses to run on such a job.
+  - What the voice gets wrong is an erratum (`"audio.errata"`): the subtitle and the screen show the paper's value.
+    Wording, length and story-read checks are off; claims, conditions and glosses are checked as usual.
+
 ## 1.2.0
 - Teach it, don't report it: each scene (but the title and end card) names what in it is hard for the viewer
   (`"hard"`) and how it will click (`"teach"`: an analogy, a toy case, the naive way first). `p2v check` WARNs when

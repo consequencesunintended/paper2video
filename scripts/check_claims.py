@@ -300,11 +300,14 @@ def check(J, paper_raw, C, script):
         for f in ('quote', 'text', 'row', 'derivation', 'table'): ns.update(nums(c.get(f, '')))
         for u in c.get('used_in', []): by_sent.setdefault(u, set()).update(ns)
     shown = []
+    # audio mode: a number the recording gets wrong is said, and cannot be unsaid. The sentence is listed in
+    # script.json "audio.errata", its subtitle carries the paper's value, and only the subtitle is checked.
+    errata = set(((script.get('audio') or {}).get('errata') or {}).keys()) if isinstance(script.get('audio'), dict) else set()
     for s in script['scenes']:
-        for kk, (sub, tts) in enumerate(s['s']):
+        for kk, (sub, tts, *_) in enumerate(s['s']):
             key = f'{s["id"]}.{kk}'
             shown += [(n, f'{key} subtitle') for n in nums(sub)]
-            spoken = nums(tts) + spoken_numbers(tts)
+            spoken = [] if key in errata else nums(tts) + spoken_numbers(tts)
             shown += [(n, f'{key} narration') for n in spoken]
             for n in sorted(set(nums(sub)) | set(spoken)):
                 small = re.fullmatch(r'\d', n) or n == '10'   # small counts ("four views", "two stages") need no used_in link
@@ -379,7 +382,7 @@ def main():
     C = load('claims.json'); script = load('script.json')
     import rules   # the conditions and end-card rules of the current schema, and the sentences to rule on
     rows = check(J, paper_raw, C, script) + rules.warn_rows(J, C, script)
-    hs = rules.story.hints(script) if rules.story.applies(script) else []
+    hs = rules.story.hints(script) if rules.story.needs_read(script) else []
     sys.exit(report(job, J, rows, len(C.get('claims', [])), strict, to_rule=rules.rule_rows(J, C, script), story_hints=hs))
 
 if __name__ == '__main__':

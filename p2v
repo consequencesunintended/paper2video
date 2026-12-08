@@ -17,6 +17,11 @@
 #   p2v models [reviewer=<agent[:model]|claude[:model]|codex|gemini|grok|cmd:<command>|off>] [story=<the same>] [verifier=agent[:model]] [writer=<model>]
 #                             show or set who reads the story, who verifies, who reviews and which model `p2v run` writes with (<work>/p2v.config.json)
 #   p2v tts <job> [opts]      narration + timing (opts: --engine, --voice, --speed)
+#   p2v audio <job> <file|URL> [--words FILE] [--model NAME]
+#                             audio mode: a recording (a podcast about the paper) instead of the voice. Transcribes it with
+#                             word times -> <job>/audio/transcript.md, sentences s0, s1, ... to group into scenes ("span")
+#   p2v align <job>           audio mode, in place of tts: fills each scene's sentences from its "span" and writes
+#                             build/narration.wav + build/timing.json from the word times
 #   p2v preview <job>         contact sheets at every sentence midpoint
 #   p2v render <job> [--keep-frames] [--manual|--allow-stale] [--workers N] [--gpu auto|cpu|metal|vulkan|egl] [--gpu-device D]
 #                             build/frames is deleted once the MP4 length matches the frame count; --keep-frames keeps it
@@ -46,7 +51,8 @@
 #   p2v smoke [--ko] [--short]  end-to-end toolchain test (--short also renders the portrait fixture _smoke/shorts/demo;
 #                             with --ko as well, the Korean portrait fixture _smoke_ko/shorts/demo)
 #   p2v test                  fast regression tests (no tools or network needed)
-#   p2v run <link> [overrides] [--writer <spec>] [--script-only]  unattended run (log in <work>/logs/).
+#   p2v run <link> [overrides] [--writer <spec>] [--script-only] [--audio <file|URL>]  unattended run (log in <work>/logs/).
+#                             --audio: audio mode, the video is made around that recording (SKILL.md "Audio mode").
 #                             --script-only: stop after the story read (script.json, claims.json, STORY.md; no video). The writer: claude:<model> or a
 #                             bare model runs `claude -p`; agy:<model> a headless Antigravity session (scripts/writer.py),
 #                             which needs command-line readers (p2v models). Default: "writer" in p2v.config.json.
@@ -221,14 +227,22 @@ unattended_flags() {
 run_unattended() {
   # the writer: --writer <spec>, else P2V_WRITER, else "writer" in <work>/p2v.config.json, else the claude CLI's default model.
   # claude:<model> or a bare model runs `claude -p` below; agy:<model> (another harness) runs scripts/writer.py
-  local writer="" rest=() script_only=""
+  local writer="" rest=() script_only="" audio_req=()
   while [ $# -gt 0 ]; do
     case "$1" in --writer) writer="${2:-}"; shift; [ $# -gt 0 ] && shift ;; --writer=*) writer="${1#--writer=}"; shift ;;
-                 --script-only) script_only=1; shift ;; *) rest+=("$1"); shift ;; esac
+                 --script-only) script_only=1; shift ;;
+                 --audio|--audio=*) local audio; if [ "$1" = --audio ]; then audio="${2:-}"; shift; [ $# -gt 0 ] && shift; else audio="${1#--audio=}"; shift; fi
+                   [ -n "$audio" ] || { echo "p2v run: --audio needs a file or a URL"; exit 2; }
+                   case "$audio" in http://*|https://*) ;; *) [ -f "$audio" ] || { echo "p2v run: no such file: $audio"; exit 2; }
+                     audio="$(cd "$(dirname "$audio")" && pwd)/$(basename "$audio")" ;; esac
+                   audio_req=(audio "$audio") ;;
+                 *) rest+=("$1"); shift ;; esac
   done
+  rest+=(${audio_req[@]+"${audio_req[@]}"})
   set -- ${rest[@]+"${rest[@]}"}
   [ $# -ge 1 ] || { echo "usage: p2v run <arxiv link or id> [overrides] [--writer <harness:model>] | p2v run short <job id> [slug] | p2v run --selftest [--writer ...]"; exit 2; }
   if [ -n "$script_only" ] && { [ "$1" = short ] || [ "$1" = --selftest ]; }; then echo "p2v run: --script-only is for a paper (p2v run <link> --script-only)"; exit 2; fi
+  if [ ${#audio_req[@]} -gt 0 ] && { [ "$1" = short ] || [ "$1" = --selftest ]; }; then echo "p2v run: --audio is for a paper (p2v run <link> --audio <file or URL>)"; exit 2; fi
   need_tools
   [ -n "$writer" ] || writer="${P2V_WRITER:-$("$SYSPY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("writer") or "")' "$P2V_HOME/p2v.config.json" 2>/dev/null || true)}"
   case "$writer" in
@@ -253,6 +267,10 @@ run_unattended() {
   else
     id=$("$SYSPY" "$ROOT/scripts/fetch_paper.py" --id "$1") || { echo "not an arXiv link or id: $1"; exit 2; }
     mkdir -p "$P2V_HOME/logs"; log="$P2V_HOME/logs/$id${script_only:+.script}.json"
+    if [ ${#audio_req[@]} -gt 0 ]; then   # the recording is imported and transcribed here, outside any sandbox, before the writer starts
+      "$PY" "$ROOT/scripts/fetch_paper.py" "$1" || exit 1
+      "$PY" "$ROOT/scripts/audio.py" import "$id" "${audio_req[1]}" || exit 1
+    fi
   fi
   echo "paper2video: $id  (log: $log)"
   if [ -n "$writer" ]; then   # a name may end in an effort, as Antigravity's do: opus-high runs --model opus --effort high
@@ -269,7 +287,7 @@ run_unattended() {
 CMD="${1:-help}"; shift || true
 # A sandboxed agent cannot use the tools folder, start the browser or run the readers: with P2V_REMOTE set, those steps are
 # run by `scripts/remote.py serve` outside the sandbox (it accepts nothing else).
-if [ -n "${P2V_REMOTE:-}" ]; then case "$CMD" in doctor|fetch|check|status|tts|preview|render|story|verify|review) exec "$SYSPY" "$ROOT/scripts/remote.py" call "$CMD" "$@" ;; esac; fi
+if [ -n "${P2V_REMOTE:-}" ]; then case "$CMD" in doctor|fetch|check|status|tts|align|preview|render|story|verify|review) exec "$SYSPY" "$ROOT/scripts/remote.py" call "$CMD" "$@" ;; esac; fi
 case "$CMD" in
   setup)   setup ;;
   doctor)  doctor ;;
@@ -277,6 +295,9 @@ case "$CMD" in
   fetch)   need_tools; [ -n "${1:-}" ] || { echo "usage: p2v fetch <arxiv link or id>"; exit 2; }; exec "$PY" "$ROOT/scripts/fetch_paper.py" "$@" ;;
   check)   need_tools; need_job "${1:-}"; exec "$PY" "$ROOT/scripts/check_claims.py" "$@" ;;
   tts)     need_tools; need_job "${1:-}"; exec "$PY" "$ROOT/scripts/tts.py" "$@" ;;
+  audio)   need_tools; need_job "${1:-}"; [ -n "${2:-}" ] || { echo "usage: p2v audio <job> <file or URL> [--words FILE] [--model NAME]"; exit 2; }
+           exec "$PY" "$ROOT/scripts/audio.py" import "$@" ;;
+  align)   need_tools; need_job "${1:-}"; exec "$PY" "$ROOT/scripts/audio.py" align "$@" ;;
   preview) need_tools; need_job "${1:-}"; exec node "$ROOT/scripts/render.mjs" "$@" --preview ;;
   render)  need_tools; need_job "${1:-}"; "$PY" "$ROOT/scripts/review.py" gate "$@" || exit $?
            ARGS=(); for a in "$@"; do [ "$a" = --no-gate ] || ARGS+=("$a"); done

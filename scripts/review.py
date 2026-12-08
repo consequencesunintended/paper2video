@@ -626,7 +626,7 @@ def cmd_review(args):
 # ---------- the story read ----------
 def story_block(job, J, script):
     """None when the story read does not hold the job back (passed, off, or a job made before story plans), else why it does."""
-    if not story.applies(script) or role_spec('story')['via'] == 'off': return None
+    if not story.needs_read(script) or role_spec('story')['via'] == 'off': return None
     st = story.state(J, script)
     return None if st['status'] == 'pass' else st['why']
 
@@ -673,6 +673,9 @@ def cmd_story(args):
     J = job_dir(job)
     script = read_json(os.path.join(J, 'script.json'))
     if script is None: sys.exit(f'p2v: {job} needs script.json first')
+    if story.is_audio(script):
+        print(f'{job} is in audio mode: its words are a recording and cannot be rewritten, so there is no story read. '
+              f'The plan (q, point, hard, teach) steers the pictures instead. Next: p2v align {job}'); return 0
     if not story.applies(script):
         print(f'{job} has no story plan (script.json "story"): it was made before the story step and is not held to it. '
               'To read it anyway, add the plan (references/story.md) and run this again.'); return 0
@@ -768,11 +771,13 @@ def cmd_status(args):
         clean = not any(r[0] in ('FAIL', 'WARN') for r in rows)
     steps.append(('5 check', bool(clean), f'p2v check {job}   (until FAIL 0, WARN 0)'))
     sc = read_json(os.path.join(J, 'script.json'), {}) or {}
-    if story.applies(sc) and role_spec('story')['via'] != 'off':
+    if story.needs_read(sc) and role_spec('story')['via'] != 'off':
         ss = story.state(J, sc) if clean else {'status': 'none', 'why': ''}
         steps.append(('5b story', ss['status'] == 'pass', f'p2v story {job}' + (f'   ({ss["why"]})' if ss.get('why') else '')))
     steps.append(('6 scenes', differs('scenes.js'), f'write {J}/scenes.js (references/scene-authoring.md)'))
-    steps.append(('7 narration', mt(os.path.join(B, 'timing.json')) >= mt(os.path.join(J, 'script.json')) > 0, f'p2v tts {job}'))
+    if story.is_audio(sc):
+        steps.insert(2, ('2a recording', os.path.isfile(os.path.join(J, 'audio', 'sentences.json')), f'p2v audio {job} <file or URL>'))
+    steps.append(('7 narration', mt(os.path.join(B, 'timing.json')) >= mt(os.path.join(J, 'script.json')) > 0, f'p2v {"align" if story.is_audio(sc) else "tts"} {job}'))
     prev = mt(os.path.join(B, 'onscreen.json')) >= src > 0 and any(re.fullmatch(r'preview_\d+\.jpg', f) for f in (os.listdir(B) if os.path.isdir(B) else []))
     steps.append(('8 preview', bool(prev and clean), f'p2v preview {job}, look at every build/preview_*.jpg, then p2v check {job} again'))
     done_so_far = all(s[1] for s in steps)

@@ -87,6 +87,9 @@ def main():
     a = ap.parse_args()
     J = os.path.join(JOBS, a.job)
     with open(os.path.join(J, 'script.json'), encoding='utf-8') as f: script = json.load(f)
+    if script.get('audio'):
+        sys.exit(f'{a.job} is in audio mode: its narration is a recording (script.json "audio"). Run p2v align {a.job} instead; '
+                 'tts would replace the recording with a synthesized voice')
     cfg = script.get('tts', {})
     global SR
     slang = (script.get('lang') or 'en').lower()

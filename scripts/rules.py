@@ -641,6 +641,17 @@ def chart_gaps(J, script):
     return [(sid, used) for sid, used in chart_scenes(J).items() if sid in ids and not any(DIRECTION_NOTE.search(t) for t in on.get(sid, []))]
 
 
+def audio_gaps(script):
+    """WARN rows for the errata of a recording: each names a sentence that exists and says what the paper has instead."""
+    if not story.is_audio(script): return []
+    keys = {k for k, _, _, _ in sentences(script)}
+    errata = (script.get('audio') or {}).get('errata') or {}
+    out = []
+    for k, why in errata.items():
+        if k not in keys: out.append(('WARN', k, f'script.json "audio.errata" names {k}, which is no sentence of the script (p2v align numbers them scene.k)'))
+        elif len(str(why).strip()) < 12: out.append(('WARN', k, 'an erratum says what was said, what the paper has instead and where, and that the subtitle and the screen show the paper\'s value'))
+    return out
+
 def warn_rows(J, C, script):
     """WARN rows for a job on the current schema (older jobs are judged by the rules they were made under). The story
     plan is judged wherever script.json has one, whatever the schema of claims.json."""
@@ -652,10 +663,12 @@ def warn_rows(J, C, script):
                                   + f' Write it as you would say it (references/story.md, "Write for the ear"; one that must stay: script.json "allow_punctuation": {{"{key}": "why"}})'))
     if schema_of(C) < SCHEMA: return plan
     rows = []
-    for key, what in load_gaps(C, script):
+    rows += audio_gaps(script)
+    fixed = story.is_audio(script)   # a recording: its words, its sentence lengths and its length are what they are
+    for key, what in ([] if fixed else load_gaps(C, script)):
         rows.append(('WARN', key, f'{what}: heard once, that is too much. Split the sentence or leave part of it to the screen '
                                   f'(at most {MAX_NUMBERS} numbers and {MAX_WORDS} words per sentence; a sentence that cannot be split: claims.json "allow_load": {{"{key}": "why"}})'))
-    for sid, what in scene_gaps(C, script):
+    for sid, what in ([] if fixed else scene_gaps(C, script)):
         rows.append(('WARN', sid, f'{what}: the scenes viewers follow say almost none. Split the scene, or leave the numbers to a chart and the names to a legend '
                                   f'(references/mechanism-scenes.md; a scene that cannot be split: claims.json "allow_load": {{"{sid}": "why"}})'))
     unlisted, unexplained, weak, small_type = term_gaps(J, C, script)
@@ -675,7 +688,7 @@ def warn_rows(J, C, script):
         rows.append(('WARN', f'on screen ({sid})', f'{len(tiny)} line(s) of text drawn under {MIN_TEXT_PX} px, too small to read on a phone: '
                      + '; '.join(f'"{t[:50]}" {p:g} px' for p, t in tiny[:3]) + (' …' if len(tiny) > 3 else '')
                      + f'. Draw them at {MIN_TEXT_PX} px or more: a larger font, fewer words on the line (a maxWidth squeezes the text), or the words to the narration'))
-    lg = length_gap(J, script)
+    lg = None if fixed else length_gap(J, script)
     if lg: rows.append((lg[0], 'length', lg[1]))
     for cid, lab in label_gaps(J, C, script) or []:
         rows.append(('WARN', cid, f'on_screen_label "{lab[:80]}" is not on screen (nor in the subtitle) in any scene that uses this claim: draw it, or quote in the label the exact words that are drawn'))
@@ -811,6 +824,11 @@ def rule_rows(J, C, script):
         glossed = [f'{", ".join(ms)} = {g}' for ms, g in term_entries(script) if g.lower() != 'common']
         if glossed: add('terms', 'script.json', 'glosses: ' + '; '.join(glossed), 'is each gloss true to the paper, and does it tell this viewer what the thing is, not only what kind of thing? Is a group really one kind?')
         if C.get('allow_load'): add('load', 'claims.json', 'excused from the load limit: ' + '; '.join(f'{k} ({v})' for k, v in C['allow_load'].items()), 'can each of these really not be split?')
+    errata = (script.get('audio') or {}).get('errata') if isinstance(script.get('audio'), dict) else None
+    if errata: add('audio', 'script.json', 'the recording says something the paper does not: ' + '; '.join(f'{k} ({v})' for k, v in errata.items()),
+                   'is each erratum right against paper.txt, and do the subtitle and the screen of that scene show the paper\'s value?')
+    if story.is_audio(script): add('audio', 'narration', 'the narration is a recording and cannot be changed',
+                                   'read every sentence of it against the paper as usual: a wrong number, name or claim that is said is an erratum (script.json "audio.errata", the paper\'s value in the subtitle and on screen), and a missing condition or gloss goes on screen')
     if script.get('allow_punctuation'): add('ear', 'script.json', 'narration allowed to keep punctuation the voice cannot say: ' + '; '.join(f'{k} ({v})' for k, v in script['allow_punctuation'].items()),
                                             'does each of these really have to stay written that way?')
     for sid, label, k, m in reveal_gaps(J, script) or []:

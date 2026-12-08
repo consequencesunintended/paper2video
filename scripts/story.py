@@ -86,6 +86,15 @@ def applies(script):
     """A job made from the current template carries a story plan, so it is held to the story step."""
     return isinstance(script, dict) and 'story' in script
 
+def is_audio(script):
+    """Audio mode: the narration is a recording (script.json "audio"), so its words cannot be rewritten. The plan (q,
+    point, hard, teach) still holds and steers the pictures; the checks on wording and the story read do not apply."""
+    return isinstance(script, dict) and bool(script.get('audio'))
+
+def needs_read(script):
+    """Is the job held to the story read? A job with a plan, unless its words are a recording."""
+    return applies(script) and not is_audio(script)
+
 def is_question(q): return bool(re.search(r'[?？]\s*$', str(q or '').strip()))
 
 def plan_gaps(script):
@@ -180,7 +189,7 @@ HARD = ('colon', 'semicolon', 'aside', 'abbreviation')
 def ear_gaps(script):
     """[(sentence key, [kinds])]: narration with a colon, a semicolon, an aside or a written abbreviation, for a job held
     to the story step. A sentence that has to keep one: script.json "allow_punctuation": {"scene.k": "why"}."""
-    if not applies(script): return []
+    if not applies(script) or is_audio(script): return []
     excused = set((script.get('allow_punctuation') or {}).keys())
     out = []
     for key, kinds in written(script).items():
