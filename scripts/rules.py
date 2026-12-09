@@ -595,6 +595,48 @@ def length_gap(J, script):
     return ('WARN', f'about {est:.0f} s of narration by word count ({words} words); the target is {hi:.0f} s and up to {hi + SLACK:.0f} s passes (script.json "seconds"). Cut about {round((est - hi) * WORDS_PER_SECOND)} words before running tts.' + where)
 
 
+# ---------- text on screen ----------
+# The viewer is already reading the subtitle. Text the scene draws on top of it competes with it, and with the picture:
+# the screen is for the drawing, the chart and the formula, with labels of a few words; the explaining is said.
+MAX_SCREEN_LINES = 1     # lines of 5 words or more a scene may draw (a heading)
+MAX_SCREEN_WORDS = 25    # words a scene may draw in all, labels included (numbers, formulas and symbols are not words)
+LONG_LINE = 5
+SCREEN_TAGS = re.compile(r'^(?:illustration|schematic|rough estimate|our view|not to scale|toy example)\b', re.I)
+
+def _norm(t): return ' '.join(re.sub(r'[^\w\s]', ' ', str(t).lower()).split())
+
+def _words_of(t): return [w for w in str(t).split() if re.search(r'[^\W\d_]', w)]
+
+def screen_text_gaps(J, C, script):
+    """[(scene id, long lines, words in all)] for scenes (not the title card or the end card, not excused in script.json
+    "allow_screen_text") that draw more text than a viewer can read while also reading the subtitle. Not counted: the
+    subtitles, the scene label, chart direction notes, on_screen_labels of claims, tags such as "illustration", and a
+    string that is the start of a longer one in the scene (text typed out letter by letter). [] before a preview."""
+    fmt = script.get('format') or {}
+    if (fmt.get('h') or 1080) > (fmt.get('w') or 1920): return []   # shorts: their cards are text by design (references/shorts.md)
+    on = onscreen_by_scene(J)
+    if on is None: return []
+    scenes = script.get('scenes', [])
+    subs = [_norm(x[0]) for s in scenes for x in s.get('s', [])]
+    fixed = {_norm(s.get('label', '')) for s in scenes} | {_norm(script.get('title', ''))}
+    fixed |= {_norm(c.get('on_screen_label', '')) for c in (C or {}).get('claims', []) if c.get('on_screen_label')}
+    excused = set((script.get('allow_screen_text') or {}).keys())
+    out = []
+    for s in scenes[1:-1]:
+        if s['id'] in excused: continue
+        texts = []
+        for t in dict.fromkeys(on.get(s['id'], [])):
+            n = _norm(t)
+            if not n or n in fixed or not _words_of(t) or DIRECTION_NOTE.search(t) or SCREEN_TAGS.match(t.strip()): continue
+            if any(n in sub for sub in subs): continue
+            texts.append((t, n))
+        kept = [t for t, n in texts if not any(m != n and m.startswith(n) for _, m in texts)]
+        long = [t for t in kept if len(_words_of(t)) >= LONG_LINE]
+        words = sum(len(_words_of(t)) for t in kept)
+        if len(long) > MAX_SCREEN_LINES or words > MAX_SCREEN_WORDS: out.append((s['id'], long, words))
+    return out
+
+
 # ---------- labels of derived and opinion claims ----------
 def label_gaps(J, C, script):
     """[(claim id, label)]: a derived or opinion claim whose `on_screen_label` is in no subtitle and no on-screen
@@ -666,10 +708,10 @@ def warn_rows(J, C, script):
     rows += audio_gaps(script)
     fixed = story.is_audio(script)   # a recording: its words, its sentence lengths and its length are what they are
     for key, what in ([] if fixed else load_gaps(C, script)):
-        rows.append(('WARN', key, f'{what}: heard once, that is too much. Split the sentence or leave part of it to the screen '
+        rows.append(('WARN', key, f'{what}: heard once, that is too much. Split the sentence, or leave a number to the chart '
                                   f'(at most {MAX_NUMBERS} numbers and {MAX_WORDS} words per sentence; a sentence that cannot be split: claims.json "allow_load": {{"{key}": "why"}})'))
     for sid, what in ([] if fixed else scene_gaps(C, script)):
-        rows.append(('WARN', sid, f'{what}: the scenes viewers follow say almost none. Split the scene, or leave the numbers to a chart and the names to a legend '
+        rows.append(('WARN', sid, f'{what}: the scenes viewers follow say almost none. Split the scene, or leave the numbers to a chart '
                                   f'(references/mechanism-scenes.md; a scene that cannot be split: claims.json "allow_load": {{"{sid}": "why"}})'))
     unlisted, unexplained, weak, small_type = term_gaps(J, C, script)
     for term, key in unlisted:
@@ -688,6 +730,12 @@ def warn_rows(J, C, script):
         rows.append(('WARN', f'on screen ({sid})', f'{len(tiny)} line(s) of text drawn under {MIN_TEXT_PX} px, too small to read on a phone: '
                      + '; '.join(f'"{t[:50]}" {p:g} px' for p, t in tiny[:3]) + (' …' if len(tiny) > 3 else '')
                      + f'. Draw them at {MIN_TEXT_PX} px or more: a larger font, fewer words on the line (a maxWidth squeezes the text), or the words to the narration'))
+    for sid, long, words in screen_text_gaps(J, C, script):
+        rows.append(('WARN', f'on screen ({sid})', f'{words} words of text drawn, {len(long)} of them in lines of {LONG_LINE}+ words'
+                     + (': ' + '; '.join(f'"{t[:60]}"' for t in long[:3]) if long else '')
+                     + f'. The viewer is already reading the subtitle: say the explanation, and keep the screen for the picture, the chart and '
+                       f'the formula, with labels of a few words and at most {MAX_SCREEN_LINES} longer line (a heading), {MAX_SCREEN_WORDS} words in all '
+                       f'(references/scene-authoring.md, "Text on screen"; a scene that has to show text, such as a quoted prompt: script.json "allow_screen_text": {{"{sid}": "why"}})'))
     lg = None if fixed else length_gap(J, script)
     if lg: rows.append((lg[0], 'length', lg[1]))
     for cid, lab in label_gaps(J, C, script) or []:
@@ -829,6 +877,8 @@ def rule_rows(J, C, script):
                    'is each erratum right against paper.txt, and do the subtitle and the screen of that scene show the paper\'s value?')
     if story.is_audio(script): add('audio', 'narration', 'the narration is a recording and cannot be changed',
                                    'read every sentence of it against the paper as usual: a wrong number, name or claim that is said is an erratum (script.json "audio.errata", the paper\'s value in the subtitle and on screen), and a missing condition or gloss goes on screen')
+    if script.get('allow_screen_text'): add('screen', 'script.json', 'scenes allowed to draw more text: ' + '; '.join(f'{k} ({v})' for k, v in script['allow_screen_text'].items()),
+                                            'does each of these really have to show that text, rather than say it?')
     if script.get('allow_punctuation'): add('ear', 'script.json', 'narration allowed to keep punctuation the voice cannot say: ' + '; '.join(f'{k} ({v})' for k, v in script['allow_punctuation'].items()),
                                             'does each of these really have to stay written that way?')
     for sid, label, k, m in reveal_gaps(J, script) or []:

@@ -3,6 +3,13 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.4.0
+- The screen is for pictures: `p2v check` WARNs (after `p2v preview`) on a scene that draws more than one line of 5+
+  words, or more than 25 words in all, next to the subtitle. Subtitles, scene labels, "higher is better", claim labels,
+  numbers and formulas are not counted. A scene that has to show text: script.json `"allow_screen_text"`.
+- The guides say glosses and conditions instead of drawing them (labels of a few words at most), and a new
+  "Text on screen" section in references/scene-authoring.md. Full videos only; shorts keep their cards.
+
 ## 1.3.0
 - Audio mode: a recording about the paper (a podcast) is the narration, and the video is made around it.
   `/paper2video <link> audio <file or URL>` or `p2v run <link> --audio <file or URL>`.

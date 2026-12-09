@@ -76,7 +76,7 @@ chart row, an axis label; known after `p2v preview`), that `script.json` `"terms
 on screen in that scene (`"terms": { "LIBERO": "benchmark of simulated tasks", "FID": "common" }`; `"common"` means this
 audience knows it, and the verifier is shown every term marked so). A gloss is matched by its words, so write it as the
 short phrase the video says or draws ("benchmark of simulated tasks" for "LIBERO, a benchmark of simulated tasks"). When
-one scene names several things of a kind (the baselines of a chart), gloss them once on screen ("earlier robot models")
+one scene names several things of a kind (the baselines of a chart), gloss them once, said or as a short label on screen ("earlier robot models")
 instead of repeating "another robot model" in every sentence: a key may name several things of one kind, separated by
 commas (`"RT-2-X, SpatialVLA, OpenVLA": "robot models it is compared with"`), and its gloss is looked for once, where the
 first of them appears. WARN too for a gloss that only names the kind of thing (a single name needs two words that are

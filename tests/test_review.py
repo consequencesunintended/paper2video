@@ -1088,5 +1088,35 @@ class Audio(unittest.TestCase):
             r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'tts.py'), 'j'], env=dict(os.environ, P2V_JOBS=d), capture_output=True, text=True)
             self.assertIn('audio mode', r.stderr)                                                 # tts will not replace the recording
 
+
+class ScreenText(unittest.TestCase):
+    def gaps(self, items, **script_extra):
+        scenes = [{'id': 'title', 's': [['T', 'T']]},
+                  {'id': 'a', 'label': 'How it works', 's': [['Every box costs one token, whatever its size.', 'x']]},
+                  {'id': 'end', 's': [['Bye.', 'Bye.']]}]
+        with tempfile.TemporaryDirectory() as d:
+            J = make_job(d, 'j', scenes, [CLAIM], onscreen=[dict(it, scene=it.get('scene', 'a')) for it in items])
+            script = dict(json.load(open(os.path.join(J, 'script.json'))), **script_extra)
+            C = {'claims': [{'id': 'c1', 'on_screen_label': 'rough estimate for this video'}]}
+            return rules.screen_text_gaps(J, C, script)
+
+    def test_labels_pass_sentences_do_not(self):
+        labels = [{'text': t} for t in ['frame t', 'frame t+1', 'motion', '1 token', 'codec memory', 'box: 32 px', 'Every box costs one token']]
+        self.assertEqual(self.gaps(labels), [])
+        prose = labels + [{'text': 'The codec keeps a box only where its prediction fails badly'},
+                          {'text': 'Big boxes cover the background, small ones keep the detail'}]
+        g = self.gaps(prose); self.assertEqual(g[0][0], 'a'); self.assertEqual(len(g[0][1]), 2)
+        self.assertEqual(self.gaps(prose, allow_screen_text={'a': 'quoted prompt'}), [])
+
+    def test_not_counted(self):
+        free = [{'text': 'Every box costs one token,'}, {'text': 'whatever its size.'},            # the subtitle, wrapped
+                {'text': 'How it works'}, {'text': 'higher is better'}, {'text': 'rough estimate for this video'},
+                {'text': 'illustration'}, {'text': 'L = -log p(y|x)'}, {'text': '59.4 / 46.9'},
+                {'text': 'Thanks for watching and see you in the next video', 'scene': 'end'}]
+        typed = [{'text': 'The codec keeps a box'[:n]} for n in range(3, 22)]                        # typed letter by letter
+        self.assertEqual(self.gaps(free + typed), [])
+        many = [{'text': f'label {w} here'} for w in 'one two three four five six seven eight nine'.split()]
+        self.assertEqual(self.gaps(many)[0][2], 27)                                               # 27 words of labels
+
 if __name__ == '__main__':
     unittest.main(verbosity=1, warnings='ignore')

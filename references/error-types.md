@@ -80,9 +80,10 @@ scene. Said aloud, it is a sentence of its own more often than an aside: "They t
 simulated kitchen tasks." reads better heard than "LIBERO, a benchmark of simulated kitchen tasks:" (references/story.md,
 "Write for the ear"). A gloss says what sets the thing apart, in the paper's words: who made it, what it is trained
 on, what it measures. "RT-2-X, another robot model" names a kind and explains nothing, and four of those in a row make
-a scene tedious. Names of one kind (the baselines of a chart) are shown once, as a group, on screen: a legend
-("compared with: robot models trained on large multi-robot datasets"), a chart row's second line. Drawing a gloss costs
-no narration time; saying it does, and the video has a length to keep. The same goes for subfield words without capitals (policy, rollout, value function,
+a scene tedious. Names of one kind (the baselines of a chart) are explained once, as a group: said ("The others are
+robot models trained on large multi-robot datasets.") or as a short label on the chart ("multi-robot models"). A gloss
+of a whole clause is said, not drawn: the viewer is already reading the subtitle, and a screen full of explanations
+leaves no room for the picture (references/scene-authoring.md, "Text on screen"). The same goes for subfield words without capitals (policy, rollout, value function,
 perplexity): `p2v check` finds the acronyms and coined names; these the writer and the verifier have to notice.
 
 **13. A result without its frame** (66 of the 147). Before the number: what is compared with what, on which task, and

@@ -60,7 +60,8 @@ export const rig = () => {               // custom 3D scene
   two), arXiv id, paper license, "Not affiliated with the authors", narration voice. Pass only what is extra in `lines`.
   `glossary(ctx, [[term, gloss], ...], x, y, a)` is a legend that says once what the names in a scene are, at 24 px: a
   gloss is there to be read, and `p2v check` refuses one drawn smaller. Give it room of its own (beside or under a chart,
-  shown while the names are on screen) rather than squeezing it under a row label.
+  shown while the names are on screen) rather than squeezing it under a row label. Glosses of two or three words only:
+  a gloss that needs a sentence is said, not drawn (see **Text on screen**).
   Any other line of text (4 characters or more) is 16 px or more at the size it settles at: `p2v check` warns below that.
   A `maxWidth` that squeezes a long line counts (the record is the drawn size), so give a long label two lines or fewer words.
   A chart of results says which way is better: `better: 'higher' | 'lower'` in `barCompare` and `lineChart` (any other text is drawn
@@ -85,6 +86,24 @@ export const rig = () => {               // custom 3D scene
 - Worked example with every pattern: `jobs/2610.30340/scenes_a.js`, `scenes_b.js` (rig, ego/rig pose,
   depth → point cloud fly-out, query-based detection, BEV → voxels, Gaussian splats + sky, pose graph,
   tracking, LiDAR accumulation, results, limits).
+
+## Text on screen
+
+The viewer is already reading the subtitle. Every other line of text competes with it and with the picture, so the
+narration explains and the screen shows: drawings, charts, formulas, images, and labels of a few words that name what
+is drawn ("frame t", "1 token", "codec memory"). Not on screen: sentences that explain, takeaway boxes that repeat the
+narration, bullet lists of what is being said, glosses of a whole clause, captions under a diagram.
+
+- **Labels:** 1 to 4 words, on or next to the thing they name.
+- **At most one longer line per scene**, a heading or a chart title ("Success rate on LIBERO").
+- **About 25 words per scene in all**, labels included. Numbers, formulas and symbols are not counted, nor the
+  subtitle, the scene label, "higher is better" and the `on_screen_label` of a claim.
+- **Instead of text:** a condition goes in the sentence or the chart heading; a term's meaning is said (the sentence
+  where it first appears, or the next); a step is an arrow, a highlight or a change in the drawing, not a caption.
+
+`p2v check` WARNs (after `p2v preview`) on a scene that draws more than one line of 5+ words or more than 25 words.
+A scene that has to show text, a quoted prompt or a paper's own example sentence: script.json
+`"allow_screen_text": {"<scene id>": "why"}`, which the verifier sees.
 
 ## Lessons from the first videos
 - Camera inside geometry: drop buildings/trees on the camera side, or raise the camera.

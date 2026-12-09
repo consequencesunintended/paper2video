@@ -233,7 +233,7 @@ What changed:
   it sets up the next step of the paragraph.
 
 The test: could the viewer say back what the sentence means, in their own words? If not, unpack it into two or three
-plain sentences, and let a detail go to the screen to keep the length.
+plain sentences, and drop a detail to keep the length (not onto the screen as text: the screen is for the picture).
 
 ## Follows, or jumps
 
@@ -254,8 +254,8 @@ screen; they are not a reason to go on. The first sentence of a scene carries th
   start, not only which bar is taller.
 - **The end closes the question.** The last content scene comes back to the story's question and gives the answer in
   the words of `story.answer`; limits say where that answer stops holding.
-- **Cut what serves no point.** A fact that is not a step toward any scene's `point` is a detail: leave it on screen
-  or out. Fewer topics is allowed, not required: a scene can keep its topic and still be told as a paragraph.
+- **Cut what serves no point.** A fact that is not a step toward any scene's `point` is a detail: leave it out, or in
+  the picture (a value on the chart), never as a sentence on screen. Fewer topics is allowed, not required: a scene can keep its topic and still be told as a paragraph.
 
 ## Hints from `p2v check`
 

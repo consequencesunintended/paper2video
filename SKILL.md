@@ -91,7 +91,7 @@ the voice leaves out or gets wrong. Steps, in place of 2 to 7 of the pipeline:
    `s` with its sentences (`[subtitle, what was said]`) and writes `build/narration.wav` and `build/timing.json`. You
    may edit a subtitle (fillers, a spelled-out number) but never what was said; align keeps your subtitles.
 4. claims.json for what the recording says, as usual: every number said is covered, conditions and glosses too. What
-   the voice leaves out (a condition, what a term means) goes **on screen** in that scene. What it gets wrong (a
+   the voice leaves out (a condition, what a term means) goes **on screen** in that scene, as a label of a few words. What it gets wrong (a
    number, a name, a claim the paper does not make) is an erratum: script.json `"audio": {"errata": {"scene.k": "said
    X; the paper has Y (Table 2)"}}`, the subtitle says Y, and the scene shows Y. Errata are listed in the final report.
 5. `p2v check` to FAIL 0, WARN 0. Sentence length, numbers per sentence, the video's length and the wording checks do
@@ -209,6 +209,11 @@ picture that looks like a model output, and use nothing from a project page.
 - **Show where before how.** Open each mechanism with a location/context cue (what part of the system, where on the car) before the mechanism itself.
 - **A mechanism scene has one idea, one concrete case and a change one can see** (`references/mechanism-scenes.md`). It says almost no numbers and at most a name or two: `p2v check` stops a scene that says more than 4 numbers or more than 3 acronyms and names.
 - **Narration:** Kokoro (Apache-2.0) is the default and is cleared for public use. Do not swap in voices whose terms for public or commercial use are unchecked.
+- **The screen is for pictures; the narration explains.** The viewer is already reading the subtitle, so a scene does
+  not draw explanatory text next to it: no sentences on screen, no takeaway boxes that repeat the narration, no bullet
+  lists of what is being said. Labels of 1 to 4 words, at most one longer line (a heading), about 25 words a scene; the
+  rest of the space goes to the drawing, the chart, the formula, the image. A gloss or a condition is said, or is a
+  label of a few words. `p2v check` WARNs on a scene with more (`references/scene-authoring.md`, "Text on screen").
 - **Plain language.** Expand jargon on first use; one concrete number beats three abstract sentences. A viewer hears each sentence once: at most two numbers in it, and no term before someone has said what it is (`"terms"` in script.json; `p2v check` holds both).
 - **Frame a result before the number.** What is compared with what, on which task, and which way is better. A chart carries the direction (`better: 'higher' | 'lower'` in `barCompare` and `lineChart`; `lowerBetter` in `groupBars` and `hBars`, whose default note says "higher is better").
 
