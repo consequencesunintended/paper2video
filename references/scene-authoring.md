@@ -87,6 +87,19 @@ export const rig = () => {               // custom 3D scene
   depth → point cloud fly-out, query-based detection, BEV → voxels, Gaussian splats + sky, pose graph,
   tracking, LiDAR accumulation, results, limits).
 
+## Theme: light or dark
+A full video is drawn light by default: white paper, black ink outlines, bold rounded type (Nunito), accent colours
+kept. Write scenes with the usual palette (`C.white` text, `panel()`, faint white borders, `C.bg`) as before: in the
+light theme the canvas translates each colour as it is set (a dark neutral becomes paper, a light one becomes ink, a
+faint white border becomes a solid ink line, lines get thicker, light accent text a little deeper). So the same
+`scenes.js` draws either look, and older videos turn light too when re-rendered.
+- `"style": { "theme": "dark" }` in script.json keeps the dark look. Shorts (portrait) are always dark.
+- Subtitles, captions and the label chip are handled by the engine; the subtitle box stays black with white text.
+- `themed(color, use)` gives the colour as the current theme draws it (for a `THREE.Color` or a value computed by
+  hand); `withoutTheme(() => ...)` draws exact colours, e.g. pixel data such as a real image's colours or a heatmap
+  that must not be translated. `drawImage` is never translated. `LIGHT` tells a scene which theme is on.
+- 3D scenes get a light background and fog; their materials are not translated (they are mostly coloured already).
+
 ## Text on screen
 
 The viewer is already reading the subtitle. Every other line of text competes with it and with the picture, so the

@@ -2,7 +2,7 @@
 // URL: /engine/index.html?job=<jobId>[&capture=1 | &scan=1][&t=<sec>][&q=0.9]
 // Loads jobs/<job>/build/timing.json (from scripts/tts.py), jobs/<job>/script.json (labels),
 // and jobs/<job>/scenes.js (default export or named exports: sceneId -> factory()).
-import { W, H, FPS, C, renderer, glc, txt, rrect, chip, seg, eo, FONT, PORTRAIT, SAFE, FEED, CAPTION_BAND, VARIANT, BRAND as BRAND_FILE } from '/engine/core.js';
+import { W, H, FPS, C, renderer, glc, txt, rrect, chip, seg, eo, FONT, PORTRAIT, SAFE, FEED, CAPTION_BAND, VARIANT, BRAND as BRAND_FILE, LIGHT, withoutTheme } from '/engine/core.js';
 
 const params = new URLSearchParams(location.search);
 const JOB = params.get('job');
@@ -111,6 +111,7 @@ const TOTAL = TIMING.reduce((a, s) => Math.max(a, s.start + s.dur), 0);
 window.TOTAL = TOTAL; window.NFRAMES = Math.ceil(TOTAL * FPS); window.TIMING = TIMING;
 
 function bg2d() {
+  if (LIGHT) { withoutTheme(() => { ctx.fillStyle = '#fbfbfa'; ctx.fillRect(0, 0, W, H); }); return; }   // plain paper: no grid
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   if (PORTRAIT) return;   // a short's background is plain black: no grid
   ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.035)'; ctx.lineWidth = 1;
@@ -139,7 +140,7 @@ function subtitle(sc, t) {
     const lines = wrap(s.sub, 1560, size);
     const lh = size * 1.35, h = lines.length * lh + 30, y0 = H - 48 - h;
     ctx.save(); ctx.font = `600 ${size}px ${FONT}`; const mw = Math.max(...lines.map(l => ctx.measureText(l).width)); ctx.restore();
-    rrect(ctx, W / 2 - mw / 2 - 30, y0, mw + 60, h, 14, 'rgba(0,0,0,.66)', null, 0, a);
+    rrect(ctx, W / 2 - mw / 2 - 30, y0, mw + 60, h, 14, LIGHT ? 'rgba(0,0,0,.86)' : 'rgba(0,0,0,.66)', null, 0, a);   // on white paper a see-through box reads gray
     lines.forEach((l, i) => txt(ctx, l, W / 2, y0 + 15 + lh * (i + 1) - size * .3, { size, align: 'center', weight: 600, alpha: a }));
   }
 }
@@ -237,10 +238,10 @@ export function renderAt(T) {
   if (PORTRAIT) {
     // Label and captions inside the safe area; no progress bar (the platform draws its own over the bottom of the frame).
     if (lab) chip(ctx, lab, SAFE.x, SAFE.y + 46, '#ffffff', eo(seg(t, .2, .7)), 36);
-    caption(sc, t, obj.captionTop);
+    withoutTheme(() => caption(sc, t, obj.captionTop));
   } else {
     if (lab) chip(ctx, lab, 60, 92, '#ffffff', eo(seg(t, .2, .7)), 28);
-    subtitle(sc, t);
+    withoutTheme(() => subtitle(sc, t));   // the subtitle box stays black with white text in either theme
     rrect(ctx, 0, H - 6, Math.round(W * T / TOTAL), 6, 0, C.green, null, 0, .9);   // whole pixels: an anti-aliased tip can differ by render order
   }
   // Portrait: the very first frame is what a feed shows, so the video does not open on black; cuts are quicker too.
@@ -300,11 +301,11 @@ window.sheet = (Ts, cols = 2, w = 960, { safe = false } = {}) => {
     renderAt(T); g.drawImage(out, (i % cols) * w, Math.floor(i / cols) * h, w, h);
     if (safe) {
       const k = w / W, ox = (i % cols) * w, oy = Math.floor(i / cols) * h, R = (r, f) => f(ox + r.x * k, oy + r.y * k, r.w * k, r.h * k);
-      g.save(); g.beginPath(); g.rect(ox, oy, w, h); R(SAFE, (x, y, a, b) => g.rect(x, y, a, b)); g.fillStyle = 'rgba(255,40,40,.28)'; g.fill('evenodd');
+      withoutTheme(() => { g.save(); g.beginPath(); g.rect(ox, oy, w, h); R(SAFE, (x, y, a, b) => g.rect(x, y, a, b)); g.fillStyle = 'rgba(255,40,40,.28)'; g.fill('evenodd');
       g.lineWidth = 2; g.strokeStyle = '#00e5ff'; R(FEED, (x, y, a, b) => g.strokeRect(x, y, a, b));
-      g.lineWidth = 3; g.strokeStyle = '#ffe600'; R(SAFE, (x, y, a, b) => g.strokeRect(x, y, a, b)); g.restore();
+      g.lineWidth = 3; g.strokeStyle = '#ffe600'; R(SAFE, (x, y, a, b) => g.strokeRect(x, y, a, b)); g.restore(); });
     }
-    REC = false; g.fillStyle = '#ff0'; g.font = '22px sans-serif'; g.fillText(T.toFixed(1) + 's', (i % cols) * w + 10, Math.floor(i / cols) * h + h - 12); REC = true;
+    REC = false; withoutTheme(() => { g.fillStyle = '#ff0'; g.font = '22px sans-serif'; g.fillText(T.toFixed(1) + 's', (i % cols) * w + 10, Math.floor(i / cols) * h + h - 12); }); REC = true;
   });
   return c.toDataURL('image/jpeg', .82);
 };

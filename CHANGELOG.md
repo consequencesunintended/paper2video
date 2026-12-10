@@ -3,6 +3,13 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.6.0
+- Light theme, the new default for full videos: white background, thick black outlines on panels, boxes and bars,
+  bold rounded type (Nunito, bundled in `engine/fonts`), accent colours kept, the subtitle a black box with white text.
+  The engine translates colours as they are drawn, so existing `scenes.js` files need no change and old videos turn
+  light when re-rendered. `"style": {"theme": "dark"}` in script.json keeps the dark look (pixel-identical to 1.5.0);
+  shorts stay dark. See `references/scene-authoring.md`, "Theme: light or dark".
+
 ## 1.5.0
 - Questions sound like questions: `p2v tts` voices each sentence of a narration line on its own and joins them with a
   short pause (0.35 s after "?" or "!", 0.2 s after a full stop), so "Why is it like that? The robot learns from
