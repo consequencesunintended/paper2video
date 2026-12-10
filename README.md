@@ -60,11 +60,15 @@ In any Claude Code session:
 /paper2video <arxiv link or id> [overrides]
 /paper2video 2610.35607 3 min, voice am_michael
 /paper2video 2610.35607 한국어
+/paper2video 2610.35607 dark                   # the dark look instead of the light default
 /paper2video 2610.35607 script only            # stop after the story read: script.json, claims.json, STORY.md, no video
 /paper2video 2610.35607 audio ~/podcast.mp3     # audio mode: animate a recording about the paper (a file or a link)
 /paper2video short 2610.35607 --plan           # 2-3 candidate angles for a vertical short of a finished job
 /paper2video short 2610.35607 fast-guidance    # build one of them
 ```
+
+Full videos are light by default (white background, black outlines, bold rounded type). Ask for `dark` to get the
+dark look, or set `"style": {"theme": "dark"}` in a job's `script.json` and render again. Shorts are always dark.
 
 The skill only runs when you call it (`disable-model-invocation: true`); pasting a paper link in a normal chat does nothing special.
 

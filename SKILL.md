@@ -55,6 +55,10 @@ The commands carry the process, so it does not depend on remembering this page: 
 When unsure where a job stands (a resumed session, a long fix loop): `${CLAUDE_SKILL_DIR}/p2v status <id>`.
 
 ## Korean (or another language)
+When the overrides say "dark" (or ask for the dark look/theme): set `"style": {"theme": "dark"}` in script.json. The default
+is the light theme (`references/scene-authoring.md`, "Theme: light or dark"); to switch a finished video, change that
+setting and run preview and render again.
+
 When the overrides ask for Korean:
 - `script.json`: `"lang": "ko"`; write subtitles and every on-screen string in natural Korean (plain 해요체 for narration).
   Keep widely used technical terms in English the first time, with a Korean gloss ("BEV(위에서 내려다본 지도)").

@@ -3,6 +3,10 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.6.5
+- The dark look on request: `/paper2video <paper> dark` sets `"style": {"theme": "dark"}` in script.json (README,
+  SKILL.md). The light theme stays the default for full videos.
+
 ## 1.6.4
 - Light theme: more room around text in boxes. Text keeps at least 12 px from the top and bottom outline of the box
   it sits in (drawn up to 15% smaller where the box is tight); label pills and the "where" tabs are taller.
