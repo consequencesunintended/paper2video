@@ -3,6 +3,12 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.5.0
+- Questions sound like questions: `p2v tts` voices each sentence of a narration line on its own and joins them with a
+  short pause (0.35 s after "?" or "!", 0.2 s after a full stop), so "Why is it like that? The robot learns from
+  visuals." gets its rise and a beat before the answer. Subtitles, the script and the timing format are unchanged;
+  `"tts": {"split": false}` in script.json turns it off. Re-run `p2v tts` (and preview, render) on a job to hear it.
+
 ## 1.4.0
 - The screen is for pictures: `p2v check` WARNs (after `p2v preview`) on a scene that draws more than one line of 5+
   words, or more than 25 words in all, next to the subtitle. Subtitles, scene labels, "higher is better", claim labels,

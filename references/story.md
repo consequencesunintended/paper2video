@@ -202,6 +202,10 @@ What changed:
 Spoken sentences are longer: the same facts take more words. The video keeps its length, so the time comes from
 fewer details (the scene's `point` says which ones matter), not from squeezing the sentences back.
 
+A question followed by its answer in one line ("Why does it work? The robot learns from what it sees.") is fine: `p2v
+tts` voices each sentence of a line on its own, so the question gets its rise, and puts a short pause (0.35 s) before
+the answer. The subtitle stays one line. (`"tts": {"split": false}` in script.json turns this off.)
+
 Narration and subtitle are two texts (`[subtitle, narration]`). The subtitle may keep digits and names as they are
 written ("H.264", "CodecMem"); the narration spells them the way the voice should say them ("H dot 264", "Codec
 Mem"). Both are written for the ear: the subtitle is the narration as text, not a shorter written version of it.

@@ -17,7 +17,7 @@ Engines (picked from script.json "lang" unless tts.engine is set)
               OpenRAIL-M weights. Voices: F1-F5, M1-M5. Model auto-downloads on first use (Hugging Face cache).
   silent      no audio; durations estimated from word count. For layout previews only.
 """
-import argparse, hashlib, json, os, sys, wave, urllib.request
+import argparse, hashlib, json, os, re, sys, wave, urllib.request
 np = None  # imported in main(): `--download-models` must work before the venv is proven importable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -69,6 +69,31 @@ def load_supertonic():
     from supertonic import TTS
     return TTS(auto_download=True)
 
+# A line with a question in it ("Why is it like that? The robot learns from what it sees.") is read by the voice as one
+# flat run: the question gets no rise and no pause before its answer. So the narration is voiced one sentence at a time
+# and joined with a short pause. Subtitles and timing.json are unchanged: the pause is inside the sentence's window.
+QUESTION_PAUSE = 0.35      # seconds after a question (or "!") inside a line
+SENTENCE_PAUSE = 0.2       # after a full stop inside a line
+NOT_AN_END = re.compile(r"(?:\b(?:[A-Za-z]|e\.g|i\.e|vs|etc|cf|al|fig|eq|dr|mr|mrs|ms|no|approx)\.)$", re.I)
+
+def spoken_parts(text):
+    """[(piece, pause after it)]: the narration split after "?" and "!" (and "?" / "!" in full-width), and after a
+    full stop that ends a sentence (a space, then a capital; not "e.g.", "Fig.", "U.S."). The last pause is 0."""
+    t = str(text).strip()
+    out, start = [], 0
+    for m in re.finditer(r'([?!？！]+|\.)["\'”’)\]]*\s+(?=\S)', t):
+        piece = t[start:m.end()].strip()
+        nxt = t[m.end():m.end() + 1]
+        if m.group(1) == '.':
+            if not nxt.isupper() or NOT_AN_END.search(t[start:m.start() + 1]): continue
+        elif m.group(0).rstrip()[-1] in '"\'”’)]' and nxt.islower(): continue   # a quoted question inside a sentence: 'asked "why?" and left'
+
+        out.append((piece, QUESTION_PAUSE if m.group(1) != '.' else SENTENCE_PAUSE)); start = m.end()
+    rest = t[start:].strip()
+    if rest: out.append((rest, 0.0))
+    elif out: out[-1] = (out[-1][0], 0.0)
+    return out or [(t, 0.0)]
+
 def trim(x, thr=10 ** (-45 / 20)):
     idx = np.where(np.abs(x) > thr)[0]
     return x[idx[0]: idx[-1] + 1] if len(idx) else x
@@ -118,6 +143,18 @@ def main():
             return np.zeros(int(SR * max(1.2, len(text.split()) / 2.6 / speed)), dtype=np.float32)
         sys.exit(f'unknown engine {engine}')
 
+    split = cfg.get('split', True) is not False   # script.json "tts": {"split": false} voices each line in one piece
+
+    def speak(text):
+        """One line of narration: each sentence voiced on its own (a question gets its rise), joined by short pauses."""
+        parts = spoken_parts(text) if split else [(text, 0.0)]
+        if len(parts) == 1: return synth(text)
+        out = []
+        for piece, pause in parts:
+            out.append(synth(piece))
+            if pause: out.append(np.zeros(int(round(pause * SR)), dtype=np.float32))
+        return np.concatenate(out)
+
     pcm = []; T = 0.0; timeline = []
     def add(x):
         nonlocal T; pcm.append(x); T += len(x) / SR
@@ -152,7 +189,7 @@ def main():
         tail = TAIL0 if si == 0 else (TAIL_LAST if si == len(scenes) - 1 else TAIL)
         start = T; silence(lead); sents = []
         for kk, (sub, tts) in enumerate(sc['s']):
-            x = synth(tts)
+            x = speak(tts)
             s0 = T - start; add(x)
             sents.append({'start': round(s0, 3), 'dur': round(T - start - s0, 3), 'sub': sub})
             ps = pauses(x) if portrait else []   # landscape timing.json keeps exactly the keys it always had

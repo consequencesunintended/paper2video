@@ -1118,5 +1118,24 @@ class ScreenText(unittest.TestCase):
         many = [{'text': f'label {w} here'} for w in 'one two three four five six seven eight nine'.split()]
         self.assertEqual(self.gaps(many)[0][2], 27)                                               # 27 words of labels
 
+
+import tts  # noqa: E402
+
+
+class SpokenParts(unittest.TestCase):
+    def test_questions_are_voiced_apart(self):
+        """A question inside a line is voiced on its own, with a pause before its answer; the text is not changed."""
+        P = tts.spoken_parts
+        self.assertEqual(P('Why is it like that? The robot learns from visuals.'),
+                         [('Why is it like that?', tts.QUESTION_PAUSE), ('The robot learns from visuals.', 0.0)])
+        self.assertEqual([x for x, _ in P('why is it like that? the robot learns')], ['why is it like that?', 'the robot learns'])
+        self.assertEqual([x for x, _ in P('Is there one? Yes, codecs. They compress video.')], ['Is there one?', 'Yes, codecs.', 'They compress video.'])
+        for whole in ['No question here.', 'It works, e.g. on video, at 59.4 percent.', 'The U.S. Army uses it.', 'He asked "why?" and left.']:
+            self.assertEqual(P(whole), [(whole, 0.0)])
+        self.assertEqual(len(P('Fig. 3 shows it. Then it stops.')), 2)
+        self.assertEqual([x for x, _ in P('왜 그럴까요? 로봇은 시각으로 배웁니다.')], ['왜 그럴까요?', '로봇은 시각으로 배웁니다.'])
+        text = 'So, does it work? Yes. It does!'
+        self.assertEqual(' '.join(x for x, _ in P(text)), text)                                   # nothing added or lost
+
 if __name__ == '__main__':
     unittest.main(verbosity=1, warnings='ignore')
