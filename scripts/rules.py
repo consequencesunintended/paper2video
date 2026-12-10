@@ -192,7 +192,7 @@ def setting_gaps(J, C, script):
 
 
 # ---------- end card ----------
-VOICES = ('kokoro', 'supertonic')
+VOICES = ('kokoro', 'supertonic', 'pocket tts')
 
 def end_card_gaps(J, script):
     """What the last scene does not show: the paper's license, "not affiliated" (English jobs) and the narration voice.

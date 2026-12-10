@@ -25,7 +25,7 @@ Also check:
   material has its own terms (often none stated) and is not used.
 - Company names in narration are fine; logos and liveries are not.
 - Fair use is case-by-case; do not rely on it for commercial use. (General guidance, not legal advice.)
-- Narration: Kokoro voices (Apache-2.0) are fine. Supertonic 3 (non-English default) weights are OpenRAIL-M: use is allowed, including commercial, subject to the use restrictions in its LICENSE; read it before monetizing. Google Translate TTS: commercial terms unchecked, previews only.
+- Narration: Kokoro voices (Apache-2.0) are fine. Supertonic 3 (non-English default) weights are OpenRAIL-M: use is allowed, including commercial, subject to the use restrictions in its LICENSE; read it before monetizing. Pocket TTS (Kyutai) weights are CC-BY-4.0: credit it on the end card ("Narration: <name>'s voice, Pocket TTS (CC-BY-4.0)"); its terms forbid cloning a voice without the speaker's explicit, lawful consent, so clone only your own voice or one you have that consent for. Google Translate TTS: commercial terms unchecked, previews only.
 - Music: only tracks whose license covers how the video will be used; record the source in BRIEF.md.
 - Description credit: title, authors, arXiv link, license, "not affiliated with the authors". For a short, `p2v short` writes these
   lines, the figures shown and the third-party credits to `build/CREDITS.md`.

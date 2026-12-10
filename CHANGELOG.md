@@ -3,6 +3,13 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.7.0
+- Your own voice: Pocket TTS (Kyutai) as an optional third engine. `p2v setup pocket` installs it with the CPU-only
+  PyTorch build; `p2v voice add <sample.wav> <name>` keeps a 15-30 s sample in `<work>/voices/`; then
+  `"tts": {"engine": "pocket", "voice": "<name>"}` (or `/paper2video <paper> voice <name>`). The encoded voice is cached,
+  `speed` time-stretches it (pitch kept), and `p2v doctor` shows whether it is installed. Cloning needs the model's
+  terms accepted on Hugging Face and a login once.
+
 ## 1.6.6
 - SKILL.md: the dark-look option has its own section.
 

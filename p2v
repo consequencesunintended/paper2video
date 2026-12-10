@@ -2,6 +2,7 @@
 # paper2video command line. One entry point for every step; works from any directory.
 #
 #   p2v setup                 install tools (Node packages, ffmpeg, headless Chromium, Python venv, voice model)
+#   p2v setup pocket          optional: Pocket TTS (voice cloning) with the CPU-only PyTorch build, into the same venv
 #   p2v doctor                show folders and what is installed
 #   p2v fetch <arxiv link|id> download paper + license, create the job folder
 #   p2v check <job>           mechanical claims check (must end FAIL 0, WARN 0)
@@ -16,7 +17,9 @@
 #                             (exit 0 = OK or MINOR, 1 = BLOCKER to fix or answer, 3 = the tool gave no usable report)
 #   p2v models [reviewer=<agent[:model]|claude[:model]|codex|gemini|grok|cmd:<command>|off>] [story=<the same>] [verifier=agent[:model]] [writer=<model>]
 #                             show or set who reads the story, who verifies, who reviews and which model `p2v run` writes with (<work>/p2v.config.json)
-#   p2v tts <job> [opts]      narration + timing (opts: --engine, --voice, --speed)
+#   p2v tts <job> [opts]      narration + timing (opts: --engine kokoro|supertonic|pocket, --voice, --speed)
+#   p2v voice add <file.wav> <name>   a 15-30 s sample of your voice -> <work>/voices/<name>.wav, for --engine pocket --voice <name>
+#   p2v voice list            the voice samples in <work>/voices/
 #   p2v audio <job> <file|URL> [--words FILE] [--model NAME]
 #                             audio mode: a recording (a podcast about the paper) instead of the voice. Transcribes it with
 #                             word times -> <job>/audio/transcript.md, sentences s0, s1, ... to group into scenes ("span")
@@ -157,6 +160,32 @@ setup() {
   echo "setup done. Optional toolchain test: $ROOT/p2v smoke"
 }
 
+# Pocket TTS needs PyTorch. On Linux and Windows the default PyPI wheel is the CUDA build (about 3 GB with its nvidia
+# packages); the CPU-only build comes from PyTorch's own index. macOS wheels are CPU-only (Metal) anyway.
+setup_pocket() {
+  local T="$P2V_TOOLS" V="$P2V_TOOLS/.venv/bin"
+  [ -x "$V/python" ] || { echo "== base tools first"; setup; }
+  echo "== Pocket TTS with CPU-only PyTorch (about 1 GB, once)"
+  if [ "$(uname)" = "Darwin" ]; then
+    "$V/pip" install -q torch && "$V/pip" install -q pocket-tts || exit 1
+  else
+    "$V/pip" install -q torch --index-url https://download.pytorch.org/whl/cpu || { echo "!! could not reach download.pytorch.org for the CPU-only PyTorch"; exit 1; }
+    "$V/pip" install -q pocket-tts --extra-index-url https://download.pytorch.org/whl/cpu || exit 1
+  fi
+  unquarantine "$T/.venv"
+  "$V/python" "$ROOT/scripts/tts.py" --check-pocket || exit 1
+  echo "next: p2v voice add <your sample.wav> me   (15-30 s of you reading in your normal voice, no music or echo)"
+}
+
+voice() {
+  local sub="${1:-list}"; shift || true
+  case "$sub" in
+    add)  need_tools; exec "$PY" "$ROOT/scripts/tts.py" --add-voice "$@" ;;
+    list) local d="$P2V_HOME/voices"; [ -d "$d" ] && ls -1 "$d" | grep -iE '\.(wav|mp3|flac|ogg|m4a)$' || echo "no voice samples yet (p2v voice add <file.wav> <name>)" ;;
+    *) echo "usage: p2v voice add <file.wav> <name> | p2v voice list"; exit 2 ;;
+  esac
+}
+
 doctor() {
   echo "skill   $P2V_ROOT"
   echo "tools   $P2V_TOOLS"
@@ -173,6 +202,7 @@ doctor() {
     echo "ffmpeg  missing"; ok=0
   fi
   [ -d "$P2V_TOOLS/node_modules/playwright" ] && echo "render  ok (playwright)" || echo "render  manual only (no playwright)"
+  if [ -x "$PY" ] && "$PY" -c "import pocket_tts" 2>/dev/null; then echo "pocket  installed (p2v setup pocket checks cloning)"; else echo "pocket  not installed (optional: p2v setup pocket)"; fi
   [ $ok = 1 ] || { echo "-> run: $ROOT/p2v setup"; return 1; }
 }
 
@@ -289,7 +319,8 @@ CMD="${1:-help}"; shift || true
 # run by `scripts/remote.py serve` outside the sandbox (it accepts nothing else).
 if [ -n "${P2V_REMOTE:-}" ]; then case "$CMD" in doctor|fetch|check|status|tts|align|preview|render|story|verify|review) exec "$SYSPY" "$ROOT/scripts/remote.py" call "$CMD" "$@" ;; esac; fi
 case "$CMD" in
-  setup)   setup ;;
+  setup)   if [ "${1:-}" = pocket ]; then setup_pocket; else setup; fi ;;
+  voice)   voice "$@" ;;
   doctor)  doctor ;;
   paths)   "$SYSPY" "$ROOT/scripts/p2v_paths.py" --shell ;;
   fetch)   need_tools; [ -n "${1:-}" ] || { echo "usage: p2v fetch <arxiv link or id>"; exit 2; }; exec "$PY" "$ROOT/scripts/fetch_paper.py" "$@" ;;

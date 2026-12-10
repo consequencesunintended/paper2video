@@ -3,7 +3,7 @@
 
     python3 tests/test_review.py        (or: ./p2v test)
 """
-import json, os, shutil, stat, subprocess, sys, tempfile, unittest
+import contextlib, io, json, os, shutil, stat, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
@@ -1136,6 +1136,65 @@ class SpokenParts(unittest.TestCase):
         self.assertEqual([x for x, _ in P('왜 그럴까요? 로봇은 시각으로 배웁니다.')], ['왜 그럴까요?', '로봇은 시각으로 배웁니다.'])
         text = 'So, does it work? Yes. It does!'
         self.assertEqual(' '.join(x for x, _ in P(text)), text)                                   # nothing added or lost
+
+
+class Pocket(unittest.TestCase):
+    """The Pocket TTS engine around the model (the model itself is optional and not installed in tests)."""
+    def setUp(self):
+        import numpy
+        tts.np = numpy
+        self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d)
+        self._voices = tts.VOICES; tts.VOICES = os.path.join(self.d, 'voices'); self.addCleanup(setattr, tts, 'VOICES', self._voices)
+
+    def wav(self, path, sec, sr=24000):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with _wave.open(path, 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(b'\x00\x01' * int(sec * sr))
+        return path
+
+    def test_voice_names(self):
+        """A name is a sample in <work>/voices/ (any audio extension) or the job folder; otherwise a built-in voice."""
+        me = self.wav(os.path.join(tts.VOICES, 'me.wav'), 1)
+        self.assertEqual(tts.pocket_voice('me'), ('file', me))
+        self.assertEqual(tts.pocket_voice('me.wav'), ('file', me))
+        self.assertEqual(tts.pocket_voice(me), ('file', me))
+        job = os.path.join(self.d, 'job'); other = self.wav(os.path.join(job, 'guest.wav'), 1)
+        self.assertEqual(tts.pocket_voice('guest', job), ('file', other))
+        self.assertEqual(tts.pocket_voice('alba'), ('builtin', 'alba'))
+        with self.assertRaises(SystemExit): tts.pocket_voice('missing.wav')
+
+    def test_cache_follows_the_sample(self):
+        """A new sample under the same name is encoded again; the language is part of the name."""
+        me = self.wav(os.path.join(tts.VOICES, 'me.wav'), 1)
+        a = tts.pocket_cache(me, None)
+        self.assertTrue(a.startswith(os.path.join(tts.VOICES, '.cache', 'me-')) and a.endswith('-english.safetensors'))
+        self.assertNotEqual(a, tts.pocket_cache(me, 'french'))
+        self.wav(me, 2)
+        self.assertNotEqual(a, tts.pocket_cache(me, None))
+
+    def test_languages(self):
+        with self.assertRaises(SystemExit): tts.load_pocket('alba', 'ko')
+
+    def test_time_stretch(self):
+        """speed for an engine without its own: the length changes by the rate, the pitch does not."""
+        np = tts.np; sr = 24000; t = np.arange(sr * 2) / sr
+        x = (0.5 * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+        self.assertIs(tts.time_stretch(x, 1.0), x)
+        for rate in (0.85, 1.15):
+            y = tts.time_stretch(x, rate)
+            self.assertAlmostEqual(len(y) / len(x), 1 / rate, delta=0.02)
+            mid = y[len(y) // 4: len(y) // 4 + 8192]
+            f = np.argmax(np.abs(np.fft.rfft(mid * np.hanning(len(mid))))) * sr / len(mid)
+            self.assertAlmostEqual(f, 220, delta=6)
+
+    def test_add_voice(self):
+        src = self.wav(os.path.join(self.d, 'in', 'take1.wav'), 20)
+        with contextlib.redirect_stdout(io.StringIO()):
+            tts.add_voice(src, 'me')
+        self.assertTrue(os.path.isfile(os.path.join(tts.VOICES, 'me.wav')))
+        with self.assertRaises(SystemExit): tts.add_voice(self.wav(os.path.join(self.d, 'in', 'short.wav'), 2), 'x')
+        with self.assertRaises(SystemExit): tts.add_voice(src, '../bad')
+        with self.assertRaises(SystemExit): tts.add_voice(os.path.join(self.d, 'in', 'take1.mp3'), 'x')
 
 if __name__ == '__main__':
     unittest.main(verbosity=1, warnings='ignore')

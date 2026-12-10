@@ -59,6 +59,7 @@ In any Claude Code session:
 ```
 /paper2video <arxiv link or id> [overrides]
 /paper2video 2610.35607 3 min, voice am_michael
+/paper2video 2610.35607 voice me                # your own voice (Pocket TTS, see below)
 /paper2video 2610.35607 한국어
 /paper2video 2610.35607 dark                   # the dark look instead of the light default
 /paper2video 2610.35607 script only            # stop after the story read: script.json, claims.json, STORY.md, no video
@@ -69,6 +70,17 @@ In any Claude Code session:
 
 Full videos are light by default (white background, black outlines, bold rounded type). Ask for `dark` to get the
 dark look, or set `"style": {"theme": "dark"}` in a job's `script.json` and render again. Shorts are always dark.
+
+**Your own voice.** Pocket TTS (Kyutai) can clone your voice from a short sample. It is optional and runs on the CPU:
+
+1. `p2v setup pocket` installs it with the CPU-only PyTorch build (about 1 GB, once).
+2. Accept the model's conditions at https://huggingface.co/kyutai/pocket-tts and log in once
+   (`<tools>/.venv/bin/hf auth login`, or set `HF_TOKEN`); without that only its built-in voices work.
+3. Record 15-30 s of yourself reading in your normal voice (quiet room, no music), then `p2v voice add me.wav me`.
+4. `/paper2video <paper> voice me`, or `"tts": {"engine": "pocket", "voice": "me"}` in a job's script.json.
+
+`speed` works too (it stretches the voice, pitch kept; best within 0.85-1.15). English, French, German, Portuguese,
+Italian, Spanish and Dutch. Clone only your own voice or one you have consent for.
 
 The skill only runs when you call it (`disable-model-invocation: true`); pasting a paper link in a normal chat does nothing special.
 

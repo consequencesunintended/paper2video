@@ -8,6 +8,7 @@
   WORK   jobs/ and videos/
            ROOT inside ~/.claude/ (plugin, or a clone in ~/.claude/skills)  ~/paper2video/
            otherwise (a development clone)                                  ROOT
+  VOICES WORK/voices/: voice samples for cloning with Pocket TTS (p2v voice add)
   Overrides: P2V_TOOLS, P2V_HOME (work dir), P2V_JOBS, P2V_OUT (videos)
 
   python3 scripts/p2v_paths.py           # human-readable
@@ -44,6 +45,7 @@ WORK = _env('P2V_HOME', os.path.join(_HOME, 'paper2video') if _under(ROOT, os.pa
 JOBS = _env('P2V_JOBS', os.path.join(WORK, 'jobs'))
 VIDEOS = _env('P2V_OUT', os.path.join(WORK, 'videos'))
 MODELS = os.path.join(TOOLS, 'models')
+VOICES = os.path.join(WORK, 'voices')   # your own voice samples for Pocket TTS (p2v voice add)
 
 if __name__ == '__main__':
     vals = [('P2V_ROOT', ROOT), ('P2V_TOOLS', TOOLS), ('P2V_HOME', WORK), ('P2V_JOBS', JOBS), ('P2V_OUT', VIDEOS)]
