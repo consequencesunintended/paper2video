@@ -93,6 +93,9 @@ text bold black (white only on a black pill), colour only in fills (a tinted tab
 light theme the canvas translates each colour as it is set (a dark neutral becomes paper, a light one becomes ink, a
 faint white border becomes a solid ink line, lines get thicker, light accent text a little deeper). So the same
 `scenes.js` draws either look, and older videos turn light too when re-rendered.
+- Type is one step bolder and larger in the light theme: sizes up to 34 px are drawn 35% larger, 35-59 px 15% larger
+  (at most 60), titles unchanged. Leave room for that: a label next to a bar end or a box edge needs about a third more
+  space than its dark-theme width; text given `maxW` is made smaller to fit, never squeezed.
 - `"style": { "theme": "dark" }` in script.json keeps the dark look. Shorts (portrait) are always dark.
 - Subtitles, captions and the label chip are handled by the engine; the subtitle box stays black with white text.
 - `themed(color, use)` gives the colour as the current theme draws it (for a `THREE.Color` or a value computed by

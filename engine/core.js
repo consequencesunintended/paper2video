@@ -148,9 +148,10 @@ if (LIGHT && typeof CanvasRenderingContext2D !== 'undefined') {
   P.fillText = function (...args) {                   // text is ink: black, or white on a dark chip
     const fs = FS.get.call(this);
     if (!THEMING || typeof fs !== 'string' || !SRC.has(fs)) return fillText.apply(this, args);
-    const t = lightColor(SRC.get(fs), 'text');
-    if (t === fs) return fillText.apply(this, args);
-    FS.set.call(this, t); try { return fillText.apply(this, args); } finally { FS.set.call(this, fs); }
+    const t = lightColor(SRC.get(fs), 'text'), f = this.font, maxW = args[3];
+    // larger type in a fixed width: smaller until it fits, not squeezed
+    if (maxW > 0) { const w = this.measureText(args[0]).width; if (w > maxW) font.set.call(this, f.replace(/(\d+(?:\.\d+)?)px/, (_, px) => Math.max(8, Math.floor(px * maxW / w)) + 'px')); }
+    FS.set.call(this, t); try { return fillText.apply(this, args); } finally { FS.set.call(this, fs); font.set.call(this, f); }
   };
   for (const fn of ['stroke', 'strokeRect']) {        // ink lines bold, coloured lines a little bolder; hairlines stay
     const orig = P[fn];
@@ -161,9 +162,14 @@ if (LIGHT && typeof CanvasRenderingContext2D !== 'undefined') {
       try { return orig.apply(this, args); } finally { this.lineWidth = lw; }
     };
   }
+  // Type one step bolder (at least 700) and the small and middle sizes larger: labels inside boxes read at a glance.
+  // Titles (60 px and up) keep their size.
+  const lightFont = v => v.replace(/^(\d{3})\s/, (_, w) => `${Math.min(900, Math.max(700, +w + 200))} `)
+    .replace(/(^|\s)(\d+(?:\.\d+)?)px/, (_, sp, px) => { px = +px; return sp + Math.round(px <= 34 ? px * 1.35 : px < 60 ? Math.min(60, px * 1.15) : px) + 'px'; });
   const font = Object.getOwnPropertyDescriptor(P, 'font');
   Object.defineProperty(P, 'font', { configurable: true, get: font.get, set(v) {
-    font.set.call(this, THEMING && typeof v === 'string' ? v.replace(/^(\d{3})\s/, (_, w) => `${Math.min(900, Math.max(700, +w + 200))} `) : v);
+    if (THEMING && typeof v === 'string') v = lightFont(v);
+    font.set.call(this, v);
   } });
   const stop = CanvasGradient.prototype.addColorStop;
   CanvasGradient.prototype.addColorStop = function (o, color) { return stop.call(this, o, THEMING ? lightColor(color, 'fill') : color); };

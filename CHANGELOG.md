@@ -3,6 +3,10 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.6.3
+- Light theme: larger type, closer to the mockup. Text up to 34 px is drawn 35% larger and 35-59 px 15% larger;
+  titles keep their size. Text with a fixed width is made smaller to fit instead of being squeezed.
+
 ## 1.6.2
 - Light theme again, now as in the mockup: every box, panel, tab and bar gets the same thick black outline, all text
   is bold black (white only on black pills), colour stays only in fills (tinted tab, coloured bars, arrows), inner

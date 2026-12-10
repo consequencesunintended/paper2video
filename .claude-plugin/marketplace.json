@@ -9,7 +9,7 @@
     {
       "name": "paper2video",
       "source": "./",
-      "version": "1.6.2",
+      "version": "1.6.3",
       "description": "arXiv paper in, narrated and fact-checked explainer video out"
     }
   ]
