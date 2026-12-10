@@ -3,6 +3,12 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.6.2
+- Light theme again, now as in the mockup: every box, panel, tab and bar gets the same thick black outline, all text
+  is bold black (white only on black pills), colour stays only in fills (tinted tab, coloured bars, arrows), inner
+  boxes are white, the subtitle a solid black box with bold white text. Default for full videos; `"style":
+  {"theme": "dark"}` keeps the dark look pixel for pixel; shorts stay dark.
+
 ## 1.6.1
 - Back to the dark look: the 1.6.0 light theme is removed (engine, Nunito font and docs as in 1.5.0).
 

@@ -47,16 +47,126 @@ export const W = FORMAT.w, H = FORMAT.h, FPS = FORMAT.fps;
 export const PORTRAIT = H > W, SAFE = safeRect(FORMAT), FEED = feedCropRect(FORMAT);
 // Portrait: the bottom of SAFE is the caption band (two lines of large captions, engine/main.js); scenes draw above it.
 export const CAPTION_BAND = PORTRAIT ? Math.round(H * 232 / 1920) : 0;
-// Latin text uses the bundled Liberation Sans (engine/fonts, the Arial-metric font Linux already used) so every machine draws identical glyphs and widths.
-// Hangul and other scripts Liberation lacks fall through to the system fonts after it.
-export const FONT = '"P2V Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+// The look of a full video: "light" (white paper, black ink lines and bold rounded type; the default) or "dark" (the
+// dark blue-gray of the first videos), from script.json "style": { "theme": "dark" | "light" }. Shorts keep their black.
+export const THEME = PORTRAIT ? 'dark' : (SCRIPT0.style?.theme === 'dark' ? 'dark' : 'light');
+export const LIGHT = THEME === 'light';
+// Latin text uses bundled fonts (engine/fonts) so every machine draws identical glyphs and widths: Liberation Sans (the
+// Arial-metric font Linux already used) in the dark theme, Nunito (rounded, SIL OFL) in the light one.
+// Hangul and other scripts they lack fall through to the system fonts after them.
+export const FONT = (LIGHT ? '"P2V Round",' : '') + '"P2V Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 if (typeof document !== 'undefined' && document.fonts) {
-  for (const [weight, file] of [['400', 'LiberationSans-Regular.ttf'], ['700', 'LiberationSans-Bold.ttf']]) {
+  const faces = [['P2V Sans', '400', 'LiberationSans-Regular.ttf'], ['P2V Sans', '700', 'LiberationSans-Bold.ttf']];
+  if (LIGHT) faces.push(['P2V Round', '200 1000', 'Nunito.ttf']);
+  for (const [family, weight, file] of faces) {
     try {
-      const face = new FontFace('P2V Sans', `url(/engine/fonts/${file})`, { weight });
+      const face = new FontFace(family, `url(/engine/fonts/${file})`, { weight });
       await face.load(); document.fonts.add(face);
     } catch (e) { console.warn('bundled font failed, using system fonts:', file, e); }
   }
+}
+
+// ---------- the light theme ----------
+// Scenes are written with the dark palette in mind (C.white text, dark translucent panels, faint white borders), and
+// every video ever made draws that way. In the light theme the canvas translates each colour as it is set, so the same
+// code draws the light look: a neutral that was dark becomes paper, one that was light becomes ink; a faint white border
+// becomes a solid ink line; strokes get thicker and type one step bolder; accent colours stay, a little deeper when they
+// are text or a line on white. Subtitles and other chrome opt out with withoutTheme().
+let THEMING = LIGHT;
+export function withoutTheme(fn) { const was = THEMING; THEMING = false; try { return fn(); } finally { THEMING = was; } }
+const NAMED = { white: [255, 255, 255], black: [0, 0, 0], transparent: [0, 0, 0, 0] };
+function parseColor(s) {
+  s = String(s).trim().toLowerCase();
+  if (NAMED[s]) { const [r, g, b, a = 1] = NAMED[s]; return [r, g, b, a]; }
+  let m = /^#([0-9a-f]{3,8})$/.exec(s);
+  if (m) {
+    let h = m[1]; if (h.length <= 4) h = [...h].map(c => c + c).join('');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
+  }
+  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s);
+  if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]];
+  m = /^hsla?\(\s*([\d.]+)[\s,]+([\d.]+)%[\s,]+([\d.]+)%(?:[\s,/]+([\d.]+))?\s*\)$/.exec(s);
+  if (m) { const [r, g, b] = hsl2rgb(+m[1] / 360, +m[2] / 100, +m[3] / 100); return [r, g, b, m[4] === undefined ? 1 : +m[4]]; }
+  return null;
+}
+function rgb2hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hsl2rgb(h, s, l) {
+  if (!s) return [l * 255, l * 255, l * 255].map(Math.round);
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(v => Math.round(v * 255));
+}
+const TCACHE = new Map();
+/** The light-theme form of a dark-theme colour. use: 'fill' | 'stroke' | 'text'. */
+export const INK = '#111111';   // the outline and text black of the light theme; never translated
+export function lightColor(color, use = 'fill') {
+  if (color === INK) return INK;
+  const key = use + '|' + color;
+  if (TCACHE.has(key)) return TCACHE.get(key);
+  const c = parseColor(color);
+  let out = color;
+  if (c) {
+    let [r, g, b, a] = c, [h, sat, l] = rgb2hsl(r, g, b);
+    const neutral = sat < .22 || l < .1 || l > .93;
+    if (use === 'text') { if (!neutral || l > .5) { l = .07; sat = 0; a = Math.max(a, .9); } else { l = 1; sat = 0; } }   // all text is ink (white on a dark chip)
+    else if (neutral) {                               // dark becomes paper, light becomes ink
+      if (l <= .5) l = 1 - l * .15;
+      else if (use === 'fill' && a < .3) { l = 1; a = Math.min(1, a * 10); }   // a faint white wash is a white box
+      else { l = (1 - l) * .25; if (use !== 'fill') a = a >= .1 ? 1 : Math.min(1, a * 4); }
+      sat *= .4;
+    } else if (use === 'fill') a = Math.min(1, a < .5 ? a * 2.6 : a);   // a pale tint reads as a clear colour on white
+    else if (l > .55) { l = .42; sat = Math.min(1, sat * 1.1); }       // a light accent as a line on white
+    [r, g, b] = hsl2rgb(h, sat, l);
+    out = a >= 1 ? '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('') : `rgba(${r},${g},${b},${+a.toFixed(3)})`;
+  }
+  TCACHE.set(key, out); return out;
+}
+/** A colour as the current theme draws it, for code that needs the value itself (a THREE.Color, a gradient computed by hand). */
+export const themed = (color, use = 'fill') => (LIGHT ? lightColor(color, use) : color);
+const isInk = s => { const c = parseColor(s); if (!c) return false; const [, sat, l] = rgb2hsl(c[0], c[1], c[2]); return l < .3 && (sat < .3 || l < .12); };
+if (LIGHT && typeof CanvasRenderingContext2D !== 'undefined') {
+  // SRC maps each translated value (as the canvas reads it back) to the colour the scene asked for: a value read back
+  // and set again is not turned twice, and text takes its colour from what the scene asked for, not from the fill form.
+  const P = CanvasRenderingContext2D.prototype, SRC = new Map();
+  const FS = Object.getOwnPropertyDescriptor(P, 'fillStyle');   // the canvas's own setter, before the patch
+  for (const [prop, use] of [['fillStyle', 'fill'], ['strokeStyle', 'stroke'], ['shadowColor', 'fill']]) {
+    const d = Object.getOwnPropertyDescriptor(P, prop);
+    Object.defineProperty(P, prop, { configurable: true, get: d.get, set(v) {
+      if (!THEMING || typeof v !== 'string' || SRC.has(v)) return d.set.call(this, v);
+      d.set.call(this, lightColor(v, use)); const got = d.get.call(this);
+      if (!SRC.has(got)) SRC.set(got, v);
+    } });
+  }
+  const fillText = P.fillText;
+  P.fillText = function (...args) {                   // text is ink: black, or white on a dark chip
+    const fs = FS.get.call(this);
+    if (!THEMING || typeof fs !== 'string' || !SRC.has(fs)) return fillText.apply(this, args);
+    const t = lightColor(SRC.get(fs), 'text');
+    if (t === fs) return fillText.apply(this, args);
+    FS.set.call(this, t); try { return fillText.apply(this, args); } finally { FS.set.call(this, fs); }
+  };
+  for (const fn of ['stroke', 'strokeRect']) {        // ink lines bold, coloured lines a little bolder; hairlines stay
+    const orig = P[fn];
+    P[fn] = function (...args) {
+      const lw = this.lineWidth;
+      if (!THEMING || lw < 1.5) return orig.apply(this, args);
+      this.lineWidth = isInk(this.strokeStyle) ? Math.max(5.5, lw * 2) : lw * 1.5;
+      try { return orig.apply(this, args); } finally { this.lineWidth = lw; }
+    };
+  }
+  const font = Object.getOwnPropertyDescriptor(P, 'font');
+  Object.defineProperty(P, 'font', { configurable: true, get: font.get, set(v) {
+    font.set.call(this, THEMING && typeof v === 'string' ? v.replace(/^(\d{3})\s/, (_, w) => `${Math.min(900, Math.max(700, +w + 200))} `) : v);
+  } });
+  const stop = CanvasGradient.prototype.addColorStop;
+  CanvasGradient.prototype.addColorStop = function (o, color) { return stop.call(this, o, THEMING ? lightColor(color, 'fill') : color); };
 }
 export const C = {
   bg: '#0b0f14', green: '#76b900', cyan: '#3fd0ff', orange: '#ff9f43', pink: '#ff5c8a',
@@ -94,6 +204,7 @@ renderer.setPixelRatio(1); renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 export function baseScene(bg = 0x0b0f14, fog = true) {
+  if (LIGHT) bg = parseInt(lightColor('#' + bg.toString(16).padStart(6, '0')).slice(1, 7), 16);   // a light backdrop
   const sc = new THREE.Scene();
   sc.background = new THREE.Color(bg);
   if (fog) sc.fog = new THREE.Fog(bg, 60, 190);
@@ -255,6 +366,10 @@ export function txt(ctx, s, x, y, o = {}) {
 }
 export function rrect(ctx, x, y, w, h, r, fill, stroke, lw = 2, alpha = 1) {
   if (alpha <= 0) return;
+  if (LIGHT && THEMING) {   // the light theme draws every box with the same black outline, filled boxes and bars included
+    if (stroke) stroke = INK;
+    else if (fill && w >= 16 && h >= 16) { stroke = INK; lw = 2; }
+  }
   ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
