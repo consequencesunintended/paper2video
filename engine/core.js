@@ -130,6 +130,28 @@ export function lightColor(color, use = 'fill') {
 }
 /** A colour as the current theme draws it, for code that needs the value itself (a THREE.Color, a gradient computed by hand). */
 export const themed = (color, use = 'fill') => (LIGHT ? lightColor(color, use) : color);
+// Boxes drawn so far in this frame (canvas pixels), so text inside one keeps a clear gap to its edges: INSET from the
+// box's outline at the top and bottom. Text that would come closer is drawn a little smaller (at most 15%: the box is
+// the scene's to size, see references/scene-authoring.md).
+const BOXES = [], INSET = 12, SCALE_FLOOR = .85;
+export function resetBoxes() { BOXES.length = 0; }
+function noteBox(ctx, x, y, w, h) {
+  const m = ctx.getTransform(), a = m.transformPoint({ x, y }), b = m.transformPoint({ x: x + w, y: y + h });
+  BOXES.push({ x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) });
+}
+function boxFit(ctx, x, y, m) {
+  if (!BOXES.length) return 1;
+  const T = ctx.getTransform(), sc = Math.hypot(T.a, T.b) || 1, p = T.transformPoint({ x, y });
+  const asc = m.actualBoundingBoxAscent * sc, desc = m.actualBoundingBoxDescent * sc;
+  const mid = p.y + (desc - asc) / 2;
+  let box = null;   // the smallest box around the middle of the text
+  for (const b of BOXES) if (p.x >= b.x0 && p.x <= b.x1 && mid >= b.y0 && mid <= b.y1 && (!box || (b.x1 - b.x0) * (b.y1 - b.y0) < (box.x1 - box.x0) * (box.y1 - box.y0))) box = b;
+  if (!box || asc <= 0) return 1;
+  let k = 1;
+  k = Math.min(k, (p.y - box.y0 - INSET) / asc);
+  if (desc > 0) k = Math.min(k, (box.y1 - INSET - p.y) / desc);
+  return Math.max(SCALE_FLOOR, Math.min(1, k));
+}
 const isInk = s => { const c = parseColor(s); if (!c) return false; const [, sat, l] = rgb2hsl(c[0], c[1], c[2]); return l < .3 && (sat < .3 || l < .12); };
 if (LIGHT && typeof CanvasRenderingContext2D !== 'undefined') {
   // SRC maps each translated value (as the canvas reads it back) to the colour the scene asked for: a value read back
@@ -149,8 +171,11 @@ if (LIGHT && typeof CanvasRenderingContext2D !== 'undefined') {
     const fs = FS.get.call(this);
     if (!THEMING || typeof fs !== 'string' || !SRC.has(fs)) return fillText.apply(this, args);
     const t = lightColor(SRC.get(fs), 'text'), f = this.font, maxW = args[3];
-    // larger type in a fixed width: smaller until it fits, not squeezed
-    if (maxW > 0) { const w = this.measureText(args[0]).width; if (w > maxW) font.set.call(this, f.replace(/(\d+(?:\.\d+)?)px/, (_, px) => Math.max(8, Math.floor(px * maxW / w)) + 'px')); }
+    const size = k => font.set.call(this, f.replace(/(\d+(?:\.\d+)?)px/, (_, px) => Math.max(8, Math.floor(px * k)) + 'px'));
+    let k = 1, m = this.measureText(args[0]);
+    if (maxW > 0 && m.width > maxW) k = maxW / m.width;   // larger type in a fixed width: smaller until it fits, not squeezed
+    k = Math.min(k, boxFit(this, args[1], args[2], m));   // and clear of the edges of the box it sits in
+    if (k < 1) size(k);
     FS.set.call(this, t); try { return fillText.apply(this, args); } finally { FS.set.call(this, fs); font.set.call(this, f); }
   };
   for (const fn of ['stroke', 'strokeRect']) {        // ink lines bold, coloured lines a little bolder; hairlines stay
@@ -375,6 +400,7 @@ export function rrect(ctx, x, y, w, h, r, fill, stroke, lw = 2, alpha = 1) {
   if (LIGHT && THEMING) {   // the light theme draws every box with the same black outline, filled boxes and bars included
     if (stroke) stroke = INK;
     else if (fill && w >= 16 && h >= 16) { stroke = INK; lw = 2; }
+    if (stroke && w >= 16 && h >= 16) noteBox(ctx, x, y, w, h);
   }
   ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
@@ -395,8 +421,9 @@ export function arrow(ctx, x1, y1, x2, y2, color, lw = 4, prog = 1, alpha = 1, h
 }
 export function chip(ctx, s, x, y, color, alpha = 1, size = 26) {
   if (alpha <= 0) return;
-  ctx.save(); ctx.font = `700 ${size}px ${FONT}`; const w = ctx.measureText(s).width + size * 1.1; ctx.restore();
-  rrect(ctx, x, y - size * 1.05, w, size * 1.5, size * .75, color, null, 0, alpha * .95);
+  ctx.save(); ctx.font = `700 ${size}px ${FONT}`; const w = ctx.measureText(s).width + size * (LIGHT ? 1.5 : 1.1); ctx.restore();
+  if (LIGHT) { const S = size * 1.35, cy = y + size * .08 - S * .28; rrect(ctx, x, cy - S * .95, w, S * 1.9, S * .95, color, null, 0, alpha * .95); }   // the larger light type, with room around it
+  else rrect(ctx, x, y - size * 1.05, w, size * 1.5, size * .75, color, null, 0, alpha * .95);
   txt(ctx, s, x + w / 2, y + size * .08, { size, color: '#0b0f14', align: 'center', weight: 800, alpha });
   return w;
 }

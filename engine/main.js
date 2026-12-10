@@ -2,7 +2,7 @@
 // URL: /engine/index.html?job=<jobId>[&capture=1 | &scan=1][&t=<sec>][&q=0.9]
 // Loads jobs/<job>/build/timing.json (from scripts/tts.py), jobs/<job>/script.json (labels),
 // and jobs/<job>/scenes.js (default export or named exports: sceneId -> factory()).
-import { W, H, FPS, C, renderer, glc, txt, rrect, chip, seg, eo, FONT, PORTRAIT, SAFE, FEED, CAPTION_BAND, VARIANT, BRAND as BRAND_FILE, LIGHT, withoutTheme } from '/engine/core.js';
+import { W, H, FPS, C, renderer, glc, txt, rrect, chip, seg, eo, FONT, PORTRAIT, SAFE, FEED, CAPTION_BAND, VARIANT, BRAND as BRAND_FILE, LIGHT, withoutTheme, resetBoxes } from '/engine/core.js';
 
 const params = new URLSearchParams(location.search);
 const JOB = params.get('job');
@@ -225,6 +225,7 @@ window.captionTimes = () => [0, ...TIMING.flatMap(s => s.sents.flatMap(x => chun
 export function renderAt(T) {
   let i = TIMING.findIndex(s => T >= s.start && T < s.start + s.dur); if (i < 0) i = TIMING.length - 1;
   const sc = TIMING[i], t = T - sc.start, obj = built[sc.id]; CUR = sc.id; CURT = t;
+  resetBoxes();
   if (PORTRAIT) { AT0 = T === 0; globalThis.__p2vCover = []; }
   const S = {
     t, dur: sc.dur, sents: sc.sents,

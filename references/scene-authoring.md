@@ -96,6 +96,8 @@ faint white border becomes a solid ink line, lines get thicker, light accent tex
 - Type is one step bolder and larger in the light theme: sizes up to 34 px are drawn 35% larger, 35-59 px 15% larger
   (at most 60), titles unchanged. Leave room for that: a label next to a bar end or a box edge needs about a third more
   space than its dark-theme width; text given `maxW` is made smaller to fit, never squeezed.
+- Text inside a box keeps at least 12 px from the box's top and bottom outline; text that would come closer is drawn
+  up to 15% smaller. For the full light-theme size, give a one-line box about 60 px of height (two lines: about 95).
 - `"style": { "theme": "dark" }` in script.json keeps the dark look. Shorts (portrait) are always dark.
 - Subtitles, captions and the label chip are handled by the engine; the subtitle box stays black with white text.
 - `themed(color, use)` gives the colour as the current theme draws it (for a `THREE.Color` or a value computed by

@@ -3,6 +3,10 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.6.4
+- Light theme: more room around text in boxes. Text keeps at least 12 px from the top and bottom outline of the box
+  it sits in (drawn up to 15% smaller where the box is tight); label pills and the "where" tabs are taller.
+
 ## 1.6.3
 - Light theme: larger type, closer to the mockup. Text up to 34 px is drawn 35% larger and 35-59 px 15% larger;
   titles keep their size. Text with a fixed width is made smaller to fit instead of being squeezed.

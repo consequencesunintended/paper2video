@@ -1,7 +1,7 @@
 // Reusable 2D scene templates. Each returns a scene object { draw(ctx, S) }.
 // `sentence` = which narration sentence drives the animation (S.P(k) goes 0 -> 1 across it).
 // For 3D building blocks (car + camera rig, procedural street, point/splat clouds) see core.js.
-import { THREE, W, H, C, FONT, clamp, lerp, ease, eo, seg, rng, txt, rrect, panel, arrow, chip, CAMS, hex, makePointsObj, colorArr, PAPER, authorLine, creditLines } from '/engine/core.js';
+import { THREE, W, H, C, FONT, clamp, lerp, ease, eo, seg, rng, txt, rrect, panel, arrow, chip, CAMS, hex, makePointsObj, colorArr, PAPER, authorLine, creditLines, LIGHT } from '/engine/core.js';
 
 // Bad template input fails loudly when scenes.js builds the scene (the render stops with this message)
 // instead of drawing NaN geometry or hanging.
@@ -429,6 +429,7 @@ export function cloudObj(pts, { size = 6, max = 22, color = p => p.real } = {}) 
 export function whereStrip(ctx, steps, active, a = 1, { x = 880, y = 66, w = 980, h = 44, title = 'where:' } = {}) {
   if (a <= 0) return;
   const on = i => (Array.isArray(active) ? active.includes(i) : i === active);
+  if (LIGHT) { y -= 6; h += 12; }   // taller tabs for the light theme's larger type
   const gap = 12, bw = (w - gap * (steps.length - 1)) / steps.length;
   txt(ctx, title, x - 14, y + h / 2 + 7, { size: 20, color: C.gray, align: 'right', alpha: a });
   steps.forEach((s, i) => {
