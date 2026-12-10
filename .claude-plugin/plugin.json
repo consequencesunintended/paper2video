@@ -1,6 +1,6 @@
 {
   "name": "paper2video",
-  "version": "1.6.5",
+  "version": "1.6.6",
   "description": "Turn an arXiv paper into a narrated, fact-checked explainer video (1080p MP4). Local TTS, no API keys, never uploads.",
   "author": {
     "name": "Sunbin Kim",

@@ -3,6 +3,9 @@
 The version is `version` in `.claude-plugin/plugin.json` (and the marketplace entry). A new version is what makes
 Claude Code offer the update.
 
+## 1.6.6
+- SKILL.md: the dark-look option has its own section.
+
 ## 1.6.5
 - The dark look on request: `/paper2video <paper> dark` sets `"style": {"theme": "dark"}` in script.json (README,
   SKILL.md). The light theme stays the default for full videos.
