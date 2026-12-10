@@ -3,7 +3,7 @@
  "title": "",
  "lang": "en",
  "tts": {},
- "style": { "theme": "light", "subtitleSize": 40 },
+ "style": { "subtitleSize": 40 },
  "seconds": [240, 300],
  "terms": {},
  "story": { "question": "The one question the whole video answers, as a viewer would ask it?", "answer": "Its answer, in one sentence a viewer can repeat after watching." },
